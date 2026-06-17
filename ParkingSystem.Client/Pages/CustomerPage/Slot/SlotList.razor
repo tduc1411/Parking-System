@@ -1,0 +1,922 @@
+@page "/slots"
+@using ParkingSystem.Shared.Models
+@using ParkingSystem.Shared.DTOs
+@using ParkingSystem.Client.Services
+@inject SlotService SlotService
+@inject IJSRuntime JSRuntime
+@inject CustomerService CustomerService
+@inject UserService UserService
+<PageTitle>View Parking Slots</PageTitle>
+
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col">
+            <h3><i class="bi bi-p-square-fill"></i> Parking Slot Management</h3>
+        </div>
+        <div class="col-auto">
+            <button class="btn btn-outline-primary" @onclick="RefreshSlots">
+                <i class="bi bi-arrow-clockwise"></i> Refresh
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle-fill"></i> @errorMessage
+            <button type="button" class="btn-close" @onclick="() => errorMessage = string.Empty"></button>
+        </div>
+    }
+
+    <!-- Overview -->
+    @if (overview != null)
+    {
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card bg-primary text-white">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="card-title mb-0">Total Slots</h6>
+                                <h3 class="mb-0">@overview.TotalSlots</h3>
+                            </div>
+                            <i class="bi bi-grid-3x3-gap-fill" style="font-size: 2.5rem; opacity: 0.5;"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-success text-white">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="card-title mb-0">Available</h6>
+                                <h3 class="mb-0">@overview.AvailableSlots</h3>
+                            </div>
+                            <i class="bi bi-check-circle-fill" style="font-size: 2.5rem; opacity: 0.5;"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-danger text-white">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="card-title mb-0">Occupied</h6>
+                                <h3 class="mb-0">@overview.OccupiedSlots</h3>
+                            </div>
+                            <i class="bi bi-x-circle-fill" style="font-size: 2.5rem; opacity: 0.5;"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-info text-white">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="card-title mb-0">Occupancy Rate</h6>
+                                <h3 class="mb-0">@overview.OccupancyRate%</h3>
+                            </div>
+                            <i class="bi bi-pie-chart-fill" style="font-size: 2.5rem; opacity: 0.5;"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-2">Loading parking slot data...</p>
+        </div>
+    }
+    else if (parkingAreas.Count == 0)
+    {
+        <div class="text-center py-5">
+            <i class="bi bi-inbox" style="font-size: 3rem; color: #ccc;"></i>
+            <p class="text-muted mt-3">There are no parking slots in the system</p>
+        </div>
+    }
+    else
+    {
+        <!-- Display each area -->
+        @foreach (var area in parkingAreas)
+        {
+            <div class="card mb-4">
+                <div class="card-header bg-light">
+                    <div class="row align-items-center">
+                        <div class="col">
+                            <h5 class="mb-0">
+                                <i class="bi bi-building"></i> @area.AreaName
+                            </h5>
+                        </div>
+                        <div class="col-auto">
+                            <span class="badge bg-success me-2">
+                                <i class="bi bi-check-circle"></i> Available: @area.AvailableSlots
+                            </span>
+                            <span class="badge bg-danger me-2">
+                                <i class="bi bi-x-circle"></i> Occupied: @area.OccupiedSlots
+                            </span>
+                            <span class="badge bg-info">
+                                Rate: @area.OccupancyRate%
+                            </span>
+                        </div>
+                    </div>
+                    <!-- Progress bar -->
+                    <div class="progress mt-2" style="height: 8px;">
+                        <div class="progress-bar bg-danger" 
+                             role="progressbar" 
+                             style="width: @(area.OccupancyRate)%"
+                             aria-valuenow="@area.OccupancyRate" 
+                             aria-valuemin="0" 
+                             aria-valuemax="100">
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Slots grid -->
+                    <div class="parking-grid">
+                        @foreach (var slot in area.Slots)
+                        {
+                            var isMySlot = !slot.IsAvailable && slot.CustomerId == currentCustomerId;
+                            
+                            <div class="parking-slot @(slot.IsAvailable ? "available" : "occupied") @(isMySlot ? "my-slot" : "")"
+                                 @onclick="() => OpenSlotModal(slot)"
+                                 title="@(slot.IsAvailable ? "Click to register" : isMySlot ? "Your slot - Click to view details" : "Occupied")">
+                                <div class="slot-icon">
+                                    @if (slot.IsAvailable)
+                                    {
+                                        <i class="bi bi-p-square"></i>
+                                    }
+                                    else if (isMySlot)
+                                    {
+                                        <i class="bi bi-star-fill"></i>
+                                    }
+                                    else
+                                    {
+                                        <i class="bi bi-car-front-fill"></i>
+                                    }
+                                </div>
+                                <div class="slot-code">@slot.SlotCode</div>
+                                
+                                @if (isMySlot)
+                                {
+                                    <!-- Info for your slot -->
+                                    <div class="slot-info">
+                                        <small class="d-block text-truncate fw-bold">
+                                            <i class="bi bi-credit-card-2-front"></i> @slot.VehiclePlateNumber
+                                        </small>
+                                        @if (slot.CheckInTime.HasValue)
+                                        {
+                                            <small class="d-block">
+                                                <i class="bi bi-clock"></i> @slot.ParkingDuration
+                                            </small>
+                                        }
+                                        <div class="my-slot-badge">
+                                            <i class="bi bi-person-check-fill"></i> Yours
+                                        </div>
+                                    </div>
+                                }
+                                else if (!slot.IsAvailable)
+                                {
+                                    <!-- Other's slot - show status only -->
+                                    <div class="slot-status">
+                                        <small class="text-muted">
+                                            <i class="bi bi-lock-fill"></i> Occupied
+                                        </small>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+<!-- Slot Detail Modal -->
+@if (selectedSlot != null)
+{
+    var isMySlot = !selectedSlot.IsAvailable && selectedSlot.CustomerId == currentCustomerId;
+    var canViewDetails = selectedSlot.IsAvailable || isMySlot;
+
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header @(selectedSlot.IsAvailable ? "bg-success" : isMySlot ? "bg-primary" : "bg-secondary") text-white">
+                    <h5 class="modal-title">
+                        @if (isMySlot)
+                        {
+                            <i class="bi bi-star-fill"></i>
+                            <span>Your Parking Slot - @selectedSlot.SlotCode</span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-info-circle"></i>
+                            <span>Slot Details - @selectedSlot.SlotCode</span>
+                        }
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CloseModal"></button>
+                </div>
+                <div class="modal-body">
+                    @if (selectedSlot.IsAvailable)
+                    {
+                        <!-- Available slot - vehicle selection -->
+                        <div class="alert alert-success">
+                            <i class="bi bi-check-circle-fill"></i> This slot is available. Select a vehicle to register.
+                        </div>
+
+                        @if (isLoadingVehicles)
+                        {
+                            <div class="text-center py-4">
+                                <div class="spinner-border text-primary" role="status">
+                                    <span class="visually-hidden">Loading...</span>
+                                </div>
+                                <p class="mt-2">Loading vehicle list...</p>
+                            </div>
+                        }
+                        else if (customerVehicles.Count == 0)
+                        {
+                            <div class="text-center py-4">
+                                <i class="bi bi-car-front" style="font-size: 3rem; color: #6c757d;"></i>
+                                <p class="mt-3 mb-2">You have no vehicles in the system</p>
+                                <a href="/my-vehicles" class="btn btn-primary mt-2">
+                                    <i class="bi bi-plus-circle"></i> Add new vehicle
+                                </a>
+                            </div>
+                        }
+                        else
+                        {
+                            <h6 class="mb-3">
+                                <i class="bi bi-list-ul"></i> Choose your vehicle:
+                            </h6>
+                            <div class="list-group">
+                                @foreach (var vehicle in customerVehicles)
+                                {
+                                    <button type="button" 
+                                            class="list-group-item list-group-item-action d-flex justify-content-between align-items-center @(selectedVehicle?.VehicleId == vehicle.VehicleId ? "active" : "")"
+                                            @onclick="() => SelectVehicle(vehicle)"
+                                            disabled="@isSubmitting">
+                                        <div>
+                                            <h6 class="mb-1">
+                                                <i class="bi bi-credit-card-2-front"></i> @vehicle.PlateNumber
+                                            </h6>
+                                            <small class="@(selectedVehicle?.VehicleId == vehicle.VehicleId ? "text-white" : "text-muted")">
+                                                <i class="bi bi-car-front"></i> @vehicle.VehicleType
+                                            </small>
+                                        </div>
+                                        @if (selectedVehicle?.VehicleId == vehicle.VehicleId)
+                                        {
+                                            <i class="bi bi-check-circle-fill text-white" style="font-size: 1.5rem;"></i>
+                                        }
+                                        else
+                                        {
+                                            <i class="bi bi-chevron-right"></i>
+                                        }
+                                    </button>
+                                }
+                            </div>
+
+                            @if (!string.IsNullOrEmpty(registrationError))
+                            {
+                                <div class="alert alert-danger mt-3 mb-0">
+                                    <i class="bi bi-exclamation-triangle-fill"></i> @registrationError
+                                </div>
+                            }
+                        }
+                    }
+                    else if (isMySlot)
+                    {
+                        <!-- My slot - show all info -->
+                        <div class="alert alert-primary">
+                            <i class="bi bi-star-fill"></i> This is your slot
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <div class="info-item">
+                                    <label class="text-muted small">Plate Number</label>
+                                    <div class="fw-bold fs-5">
+                                        <i class="bi bi-credit-card-2-front text-primary"></i> @selectedSlot.VehiclePlateNumber
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="info-item">
+                                    <label class="text-muted small">Vehicle Type</label>
+                                    <div class="fw-bold">
+                                        <i class="bi bi-car-front text-primary"></i> @(selectedSlot.VehicleType ?? "N/A")
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="info-item">
+                                    <label class="text-muted small">Check-in Time</label>
+                                    <div class="fw-bold">
+                                        <i class="bi bi-clock-history text-info"></i> @(selectedSlot.CheckInTime?.ToString("dd/MM/yyyy HH:mm") ?? "N/A")
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="info-item">
+                                    <label class="text-muted small">Parking Duration</label>
+                                    <div class="fw-bold">
+                                        <i class="bi bi-hourglass-split text-warning"></i> @(selectedSlot.ParkingDuration ?? "N/A")
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <!-- Someone else's slot - hide details -->
+                        <div class="alert alert-secondary">
+                            <i class="bi bi-lock-fill"></i> This slot is currently in use by another customer
+                        </div>
+
+                        <div class="text-center py-5">
+                            <i class="bi bi-shield-lock" style="font-size: 4rem; color: #6c757d; opacity: 0.5;"></i>
+                            <p class="text-muted mt-3 mb-0">
+                                Information about this slot is protected.<br/>
+                                You may only view full details for slots you have registered.
+                            </p>
+                        </div>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="CloseModal" disabled="@isSubmitting">
+                        <i class="bi bi-x-lg"></i> Close
+                    </button>
+                    
+                    @if (selectedSlot.IsAvailable)
+                    {
+                        <button type="button" 
+                                class="btn btn-success" 
+                                @onclick="SubmitRegistration" 
+                                disabled="@(isSubmitting || selectedVehicle == null || customerVehicles.Count == 0)">
+                            @if (isSubmitting)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                <span>Processing...</span>
+                            }
+                            else
+                            {
+                                <i class="bi bi-check-lg"></i>
+                                <span>Register</span>
+                            }
+                        </button>
+                    }
+                    else if (isMySlot)
+                    {
+                        @* <button type="button" class="btn btn-danger" @onclick="HandleCheckOut" disabled="@isSubmitting">
+                            @if (isSubmitting)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                <span>Processing...</span>
+                            }
+                            else
+                            {
+                                <i class="bi bi-box-arrow-right"></i>
+                                <span>Check Out</span>
+                            }
+                        </button> *@
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Success Toast -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index: 9999">
+    <div id="successToast" class="toast align-items-center text-white bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body">
+                <i class="bi bi-check-circle-fill me-2"></i>
+                <span id="toastMessage">Action was successful!</span>
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* ============================================ */
+    /*         PARKING SLOTS MODERN STYLES         */
+    /* ============================================ */
+
+    .parking-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+        gap: 1.25rem;
+        padding: 1rem 0.5rem;
+    }
+
+    .parking-slot {
+        min-height: 200px;
+        border: none;
+        border-radius: 1rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        cursor: pointer;
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        position: relative;
+        padding: 1.25rem 1rem;
+        overflow: hidden;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.07);
+    }
+
+    .parking-slot::before {
+        content: '';
+        position: absolute;
+        top: -50%;
+        left: -50%;
+        width: 200%;
+        height: 200%;
+        background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, transparent 70%);
+        opacity: 0;
+        transition: opacity 0.4s ease;
+    }
+
+    .parking-slot:hover::before {
+        opacity: 1;
+    }
+
+    .parking-slot:hover {
+        transform: translateY(-8px) scale(1.03);
+        box-shadow: 0 20px 35px rgba(0,0,0,0.15);
+    }
+
+    /* Available slot */
+    .parking-slot.available {
+        background: linear-gradient(135deg, #D1FAE5 0%, #A7F3D0 50%, #6EE7B7 100%);
+        border: 2px solid #10B981;
+    }
+
+    .parking-slot.available::after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: linear-gradient(90deg, #10B981, #059669);
+    }
+
+    .parking-slot.available .slot-icon {
+        color: #059669;
+        filter: drop-shadow(0 2px 4px rgba(16, 185, 129, 0.3));
+    }
+
+    /* Occupied slot */
+    .parking-slot.occupied {
+        background: linear-gradient(135deg, #FEE2E2 0%, #FECACA 50%, #FCA5A5 100%);
+        border: 2px solid #EF4444;
+    }
+
+    .parking-slot.occupied::after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: linear-gradient(90deg, #EF4444, #DC2626);
+    }
+
+    .parking-slot.occupied .slot-icon {
+        color: #DC2626;
+        filter: drop-shadow(0 2px 4px rgba(239, 68, 68, 0.3));
+    }
+
+    /* My slot - special yellow color */
+    .parking-slot.my-slot {
+        background: linear-gradient(135deg, #FEF3C7 0%, #FDE047 50%, #FACC15 100%) !important;
+        border: 3px solid #EAB308 !important;
+        box-shadow: 0 4px 20px rgba(234, 179, 8, 0.3) !important;
+    }
+
+    .parking-slot.my-slot::after {
+        background: linear-gradient(90deg, #EAB308, #CA8A04) !important;
+    }
+
+    .parking-slot.my-slot .slot-icon {
+        color: #CA8A04 !important;
+        filter: drop-shadow(0 2px 4px rgba(234, 179, 8, 0.4)) !important;
+        animation: pulse-star 2s infinite;
+    }
+
+
+    .slot-icon {
+        font-size: 2.75rem;
+        margin-bottom: 0.75rem;
+        transition: all 0.3s ease;
+    }
+
+    .parking-slot:hover .slot-icon {
+        transform: scale(1.1) rotate(5deg);
+    }
+
+    .slot-code {
+        font-weight: 700;
+        font-size: 1.15rem;
+        text-align: center;
+        margin-bottom: 0.5rem;
+        color: #1F2937;
+        font-family: 'Poppins', sans-serif;
+        letter-spacing: 0.5px;
+    }
+
+    .slot-info {
+        width: 100%;
+        margin-top: auto;
+        padding-top: 0.75rem;
+        border-top: 2px solid rgba(0,0,0,0.1);
+        font-size: 0.8rem;
+        line-height: 1.5;
+    }
+
+    .slot-info small {
+        color: #374151;
+        font-weight: 500;
+    }
+
+    .slot-status {
+        margin-top: auto;
+        padding-top: 0.5rem;
+        text-align: center;
+    }
+
+    .my-slot-badge {
+        margin-top: 0.5rem;
+        padding: 0.25rem 0.5rem;
+        background: rgba(202, 138, 4, 0.2);
+        border-radius: 0.5rem;
+        text-align: center;
+        font-weight: 600;
+        color: #92400E;
+        font-size: 0.75rem;
+    }
+
+    .info-item {
+        padding: 1rem 1.25rem;
+        background: linear-gradient(135deg, #F9FAFB 0%, #F3F4F6 100%);
+        border-radius: 0.75rem;
+        margin-bottom: 0.75rem;
+        border-left: 4px solid #4F46E5;
+        transition: all 0.3s ease;
+    }
+
+    .info-item:hover {
+        transform: translateX(5px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+
+    .info-item label {
+        margin-bottom: 0.5rem;
+        display: block;
+        font-weight: 600;
+        text-transform: uppercase;
+        font-size: 0.7rem;
+        letter-spacing: 0.05em;
+    }
+
+    .list-group-item {
+        border-radius: 0.5rem !important;
+        margin-bottom: 0.5rem;
+        border: 2px solid #E5E7EB;
+        transition: all 0.3s ease;
+    }
+
+    .list-group-item:hover:not(.active) {
+        border-color: #10B981;
+        background-color: #F0FDF4;
+        transform: translateX(5px);
+    }
+
+    .list-group-item.active {
+        background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+        border-color: #059669;
+    }
+
+    .card.bg-primary,
+    .card.bg-success,
+    .card.bg-danger,
+    .card.bg-info {
+        animation: fadeInUp 0.6s ease-in-out;
+        transition: all 0.3s ease;
+    }
+
+    .card.bg-primary:hover,
+    .card.bg-success:hover,
+    .card.bg-danger:hover,
+    .card.bg-info:hover {
+        transform: translateY(-5px) scale(1.02);
+    }
+
+    h3 {
+        font-weight: 700;
+        color: #1F2937;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    h3 i {
+        background: linear-gradient(135deg, #4F46E5, #7C3AED);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+
+    .card-header {
+        background: linear-gradient(135deg, #FFFFFF 0%, #F9FAFB 100%);
+        border-bottom: 2px solid #E5E7EB;
+    }
+
+    .card-header h5 {
+        font-weight: 600;
+        color: #1F2937;
+    }
+
+    .badge {
+        font-weight: 600;
+        padding: 0.5rem 0.85rem;
+        font-size: 0.85rem;
+    }
+
+    .progress {
+        height: 8px;
+        border-radius: 1rem;
+        overflow: hidden;
+        box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+
+    .btn {
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .btn:active {
+        transform: scale(0.97);
+    }
+
+    .spinner-border {
+        border-width: 0.2em;
+    }
+</style>
+
+@code {
+    private List<ParkingAreaDto> parkingAreas = new();
+    private ParkingOverviewDto? overview;
+    private bool isLoading = true;
+    private string errorMessage = string.Empty;
+
+    // Modal state
+    private ParkingSlotDto? selectedSlot = null;
+    private string registrationError = string.Empty;
+    private bool isSubmitting = false;
+    private bool isLoadingVehicles = false;
+    
+    // Vehicle selection
+    private List<Vehicle> customerVehicles = new();
+    private Vehicle? selectedVehicle = null;
+    
+    private Guid currentCustomerId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        currentCustomerId = await UserService.GetCurrentUserId();
+        await LoadParkingData();
+    }
+
+    private async Task LoadParkingData()
+    {
+        try
+        {
+            isLoading = true;
+            errorMessage = string.Empty;
+
+            var overviewTask = SlotService.GetParkingOverviewAsync();
+            var areasTask = SlotService.GetSlotsByAreaAsync();
+
+            await Task.WhenAll(overviewTask, areasTask);
+
+            overview = await overviewTask;
+            parkingAreas = await areasTask;
+            
+            Console.WriteLine($"[LoadParkingData] Loaded {parkingAreas.Count} areas for customer {currentCustomerId}");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Unable to load data: {ex.Message}";
+            Console.WriteLine($"[LoadParkingData Error] {ex}");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadCustomerVehicles()
+    {
+        try
+        {
+            isLoadingVehicles = true;
+            customerVehicles = await CustomerService.GetMyVehicles(currentCustomerId);
+            Console.WriteLine($"[LoadVehicles] Loaded {customerVehicles.Count} vehicles");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Failed to load vehicle list. Please try again.";
+            Console.WriteLine($"[LoadVehicles Error] {ex.Message}");
+        }
+        finally
+        {
+            isLoadingVehicles = false;
+        }
+    }
+
+    private async Task RefreshSlots()
+    {
+        await LoadParkingData();
+        await ShowToast("Parking slot list refreshed");
+    }
+
+    private async Task OpenSlotModal(ParkingSlotDto slot)
+    {
+        selectedSlot = slot;
+        selectedVehicle = null;
+        registrationError = string.Empty;
+        
+        var isMySlot = !slot.IsAvailable && slot.CustomerId == currentCustomerId;
+        
+        Console.WriteLine($"[OpenSlotModal] Slot: {slot.SlotCode}, IsAvailable: {slot.IsAvailable}, IsMySlot: {isMySlot}");
+        
+        // If slot is available, load vehicle list
+        if (slot.IsAvailable)
+        {
+            await LoadCustomerVehicles();
+        }
+        // If slot belongs to someone else, do nothing (just show locked message)
+        else if (!isMySlot)
+        {
+            Console.WriteLine($"[OpenSlotModal] This slot belongs to another customer");
+        }
+
+        StateHasChanged();
+    }
+
+    private void CloseModal()
+    {
+        selectedSlot = null;
+        selectedVehicle = null;
+        registrationError = string.Empty;
+        customerVehicles.Clear();
+        StateHasChanged();
+    }
+
+    private void SelectVehicle(Vehicle vehicle)
+    {
+        selectedVehicle = vehicle;
+        registrationError = string.Empty;
+        Console.WriteLine($"[SelectVehicle] Selected: {vehicle.PlateNumber}");
+        StateHasChanged();
+    }
+
+    private async Task SubmitRegistration()
+    {
+        if (selectedSlot == null || selectedVehicle == null)
+        {
+            registrationError = "Please select a vehicle to register.";
+            return;
+        }
+
+        try
+        {
+            isSubmitting = true;
+            registrationError = string.Empty;
+
+            var request = new RegisterParkingRequest
+            {
+                SlotId = selectedSlot.SlotId,
+                VehicleId = selectedVehicle.VehicleId,
+                CustomerId = currentCustomerId
+            };
+
+            Console.WriteLine($"[SubmitRegistration] Registering slot {selectedSlot.SlotCode} for vehicle {selectedVehicle.PlateNumber}");
+
+            var response = await SlotService.RegisterParkingAsync(request);
+            
+            if (response.Success)
+            {
+                await ShowToast($"Successfully registered slot {selectedSlot.SlotCode} for vehicle {selectedVehicle.PlateNumber}!");
+                CloseModal();
+                await RefreshSlots();
+            }
+            else
+            {
+                registrationError = response.Message ?? "Registration failed. Please try again.";
+            }
+        }
+        catch (Exception ex)
+        {
+            registrationError = $"An error occurred: {ex.Message}";
+            Console.WriteLine($"[SubmitRegistration Error] {ex}");
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private async Task HandleCheckOut()
+    {
+        if (selectedSlot?.CurrentRegistrationId == null)
+        {
+            await ShowToast("Parking registration information not found.", false);
+            return;
+        }
+
+        // Make sure this is my slot
+        if (selectedSlot.CustomerId != currentCustomerId)
+        {
+            await ShowToast("You do not have permission to check out this slot.", false);
+            return;
+        }
+
+        try
+        {
+            var confirmed = await JSRuntime.InvokeAsync<bool>("confirm", 
+                $"Are you sure you want to check out for vehicle {selectedSlot.VehiclePlateNumber}?");
+
+            if (!confirmed)
+                return;
+
+            isSubmitting = true;
+
+            var request = new CheckOutRequest
+            {
+                RegistrationId = selectedSlot.CurrentRegistrationId.Value,
+                PaymentAmount = 50000, // TODO: Calculate based on duration
+                PaymentMethod = "Cash"
+            };
+
+            var response = await SlotService.CheckOutAsync(request);
+
+            if (response.Success)
+            {
+                var duration = response.Duration.HasValue 
+                    ? $"{response.Duration.Value.Hours}h {response.Duration.Value.Minutes}m" 
+                    : "N/A";
+                await ShowToast($"Checked out successfully! Parking duration: {duration}");
+                CloseModal();
+                await RefreshSlots();
+            }
+            else
+            {
+                await ShowToast(response.Message ?? "Check out failed", false);
+            }
+        }
+        catch (Exception ex)
+        {
+            await ShowToast($"Error: {ex.Message}", false);
+            Console.WriteLine($"[HandleCheckOut Error] {ex}");
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private async Task ShowToast(string message, bool success = true)
+    {
+        // try
+        // {
+        //     await JSRuntime.InvokeVoidAsync("eval", 
+        //         $@"
+        //             const toast = document.getElementById('successToast');
+        //             const toastMsg = document.getElementById('toastMessage');
+        //             if (toast && toastMsg) {{
+        //                 toastMsg.textContent = '{message}';
+        //                 toast.classList.remove('bg-success', 'bg-danger');
+        //                 toast.classList.add('{(success ? "bg-success" : "bg-danger")}');
+        //                 const bsToast = new bootstrap.Toast(toast);
+        //                 bsToast.show();
+        //             }}
+        //         ");
+        // }
+        // catch (Exception ex)
+        // {
+        //     Console.WriteLine($"[ShowToast Error] {ex.Message}");
+        // }
+    }
+}

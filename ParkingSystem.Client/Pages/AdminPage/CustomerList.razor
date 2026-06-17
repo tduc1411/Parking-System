@@ -1,0 +1,460 @@
+﻿@page "/customers"
+@using ParkingSystem.Shared.Models
+@using ParkingSystem.Client.Services
+@inject CustomerService CustomerService
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
+@implements IAsyncDisposable
+
+<PageTitle>Customer Management</PageTitle>
+
+<div class="container-fluid customer-page">
+    <div class="row mb-4 align-items-center">
+        <div class="col">
+            <h3 class="page-title">
+                <i class="bi bi-people-fill"></i> Customer List
+            </h3>
+            <p class="text-muted mb-0">Manage system customer information</p>
+        </div>
+        <div class="col-auto">
+            <button class="btn btn-primary btn-lg" @onclick="ShowAddCustomerModal">
+                <i class="bi bi-plus-circle me-2"></i> Add Customer
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle-fill"></i> @errorMessage
+            <button type="button" class="btn-close" @onclick="() => errorMessage = string.Empty"></button>
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(successMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle-fill"></i> @successMessage
+            <button type="button" class="btn-close" @onclick="() => successMessage = string.Empty"></button>
+        </div>
+    }
+
+    <div class="card">
+        <div class="card-body">
+            <!-- Search Bar -->
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <div class="input-group">
+                        <span class="input-group-text">
+                            <i class="bi bi-search"></i>
+                        </span>
+                        <input type="text"
+                               class="form-control"
+                               placeholder="Search by name, phone, or email..."
+                               @bind="searchKeyword"
+                               @bind:event="oninput"
+                               @onkeyup="OnSearch" />
+                        @if (!string.IsNullOrEmpty(searchKeyword))
+                        {
+                            <button class="btn btn-outline-secondary" @onclick="ClearSearch">
+                                <i class="bi bi-x"></i>
+                            </button>
+                        }
+                    </div>
+                </div>
+                <div class="col-md-6 text-end">
+                    <span class="badge bg-info">Total: @customers.Count customer(s)</span>
+                </div>
+            </div>
+
+            @if (isLoading)
+            {
+                <div class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Loading data...</p>
+                </div>
+            }
+            else if (customers.Count == 0)
+            {
+                <div class="text-center py-5">
+                    <i class="bi bi-inbox" style="font-size: 3rem; color: #ccc;"></i>
+                    <p class="text-muted mt-3">
+                        @if (string.IsNullOrEmpty(searchKeyword))
+                        {
+                            <text>No customers found</text>
+                        }
+                        else
+                        {
+                            <text>No matching customers found</text>
+                        }
+                    </p>
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Full Name</th>
+                                <th>Phone Number</th>
+                                <th>Email</th>
+                                <th>Vehicles</th>
+                                <th style="width: 200px;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var customer in customers)
+                            {
+                                <tr>
+                                    <td>
+                                        <strong>@customer.FullName</strong>
+                                    </td>
+                                    <td>
+                                        <i class="bi bi-telephone-fill text-primary"></i> @customer.Phone
+                                    </td>
+                                    <td>
+                                        @if (!string.IsNullOrEmpty(customer.Email))
+                                        {
+                                            <i class="bi bi-envelope-fill text-info"></i>
+                                            <text>@customer.Email</text>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">Not provided</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-secondary">
+                                            @customer.Vehicles.Count vehicle(s)
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm" role="group">
+                                            <button class="btn btn-outline-info"
+                                                    @onclick="() => ViewCustomerDetails(customer.CustomerId)"
+                                                    title="Details">
+                                                <i class="bi bi-eye"></i>
+                                            </button>
+                                            <button class="btn btn-outline-warning"
+                                                    @onclick="() => EditCustomer(customer)"
+                                                    title="Edit">
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                            <button class="btn btn-outline-danger"
+                                                    @onclick="() => ConfirmDeleteCustomer(customer)"
+                                                    title="@(customer.HasActiveVehicle ? "Cannot delete customer with active vehicle" : "Delete")" 
+                                                    disabled="@customer.HasActiveVehicle">                                         
+                                                    <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit Customer Modal -->
+@if (showCustomerModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        @if (isEditMode)
+                        {
+                            <text><i class="bi bi-pencil-square"></i> Update Customer</text>
+                        }
+                        else
+                        {
+                            <text><i class="bi bi-person-plus-fill"></i> Add New Customer</text>
+                        }
+                    </h5>
+                    <button type="button" class="btn-close" @onclick="CloseCustomerModal"></button>
+                </div>
+                <div class="modal-body">
+                    @* Modified modal form to use EditContext and added ValidationSummary *@
+                    <EditForm EditContext="customerEditContext" OnValidSubmit="SaveCustomer">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary />
+
+                        <div class="mb-3">
+                            <label class="form-label">Full Name <span class="text-danger">*</span></label>
+                            <InputText @bind-Value="currentCustomer.FullName" class="form-control" />
+                            <ValidationMessage For="@(() => currentCustomer.FullName)" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Phone Number <span class="text-danger">*</span></label>
+                            <InputText @bind-Value="currentCustomer.Phone" class="form-control" />
+                            <ValidationMessage For="@(() => currentCustomer.Phone)" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Email</label>
+                            <InputText @bind-Value="currentCustomer.Email" class="form-control" type="email" />
+                            <ValidationMessage For="@(() => currentCustomer.Email)" />
+                        </div>
+
+                        @if (!isEditMode)
+                        {
+                            <div class="mb-3">
+                                <label class="form-label">Password <span class="text-danger">*</span></label>
+                                <InputText @bind-Value="currentCustomer.PasswordHash"
+                                           class="form-control"
+                                           type="password" />
+                                <ValidationMessage For="@(() => currentCustomer.PasswordHash)" />
+                            </div>
+                        }
+
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" @onclick="CloseCustomerModal">
+                                Cancel
+                            </button>
+                            <button type="submit" class="btn btn-primary" disabled="@isSaving">
+                                @if (isSaving)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-2"></span>
+                                }
+                                @(isEditMode ? "Update" : "Add New")
+                            </button>
+                        </div>
+                    </EditForm>
+
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Customer> customers = new();
+    private string searchKeyword = string.Empty;
+    private bool isLoading = true;
+    private string errorMessage = string.Empty;
+    private string successMessage = string.Empty;
+    private EditContext? customerEditContext;
+
+    // Modal state
+    private bool showCustomerModal = false;
+    private bool isEditMode = false;
+    private bool isSaving = false;
+    private Customer currentCustomer = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // Register real-time event handlers
+            CustomerService.OnCustomerAdded += HandleCustomerAdded;
+            CustomerService.OnCustomerUpdated += HandleCustomerUpdated;
+            CustomerService.OnCustomerDeleted += HandleCustomerDeleted;
+
+            // Load initial data
+            await LoadCustomers();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Initialization error: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadCustomers()
+    {
+        try
+        {
+            isLoading = true;
+            errorMessage = string.Empty;
+            customers = await CustomerService.GetAllCustomersAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Failed to load customer list: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task OnSearch()
+    {
+        try
+        {
+            errorMessage = string.Empty;
+            if (string.IsNullOrWhiteSpace(searchKeyword))
+            {
+                await LoadCustomers();
+            }
+            else
+            {
+                customers = await CustomerService.SearchCustomersAsync(searchKeyword);
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Search error: {ex.Message}";
+        }
+    }
+
+    private async Task ClearSearch()
+    {
+        searchKeyword = string.Empty;
+        await LoadCustomers();
+    }
+
+    // Modal operations
+    private void ShowAddCustomerModal()
+    {
+        currentCustomer = new Customer();
+        isEditMode = false;
+        customerEditContext = new EditContext(currentCustomer);
+        showCustomerModal = true;
+    }
+
+    private void EditCustomer(Customer customer)
+    {
+        currentCustomer = new Customer
+            {
+                CustomerId = customer.CustomerId,
+                FullName = customer.FullName,
+                Phone = customer.Phone,
+                Email = customer.Email,
+                PasswordHash = customer.PasswordHash
+            };
+        isEditMode = true;
+        customerEditContext = new EditContext(currentCustomer);
+        showCustomerModal = true;
+    }
+
+    private void CloseCustomerModal()
+    {
+        showCustomerModal = false;
+        currentCustomer = new();
+        customerEditContext = null;
+        errorMessage = string.Empty;
+    }
+    private string NormalizePhone(string? phone)
+    {
+        if (string.IsNullOrWhiteSpace(phone)) return string.Empty;
+        var p = phone.Trim();
+        if (p.StartsWith("+84")) p = "0" + p.Substring(3);
+        p = p.Replace(" ", "").Replace("-", "");
+        return p;
+    }
+
+    private string? NormalizeEmail(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return null;
+        return email.Trim().ToLowerInvariant();
+    }
+    
+    private async Task SaveCustomer()
+    {
+        try
+        {
+            isSaving = true;
+            errorMessage = string.Empty;
+            // Ensure client-side validation (safety-net)
+            if (customerEditContext != null && !customerEditContext.Validate())
+            {
+                errorMessage = "Please check customer information.";
+                return;
+            }
+            currentCustomer.Phone = NormalizePhone(currentCustomer.Phone);
+            currentCustomer.Email = NormalizeEmail(currentCustomer.Email);
+            if (isEditMode)
+            {
+                await CustomerService.UpdateCustomerAsync(currentCustomer);
+                successMessage = "Customer updated successfully!";
+            }
+            else
+            {
+                await CustomerService.AddCustomerAsync(currentCustomer);
+                successMessage = "New customer added successfully!";
+            }
+
+            CloseCustomerModal();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task ConfirmDeleteCustomer(Customer customer)
+    {
+        var confirmed = await JSRuntime.InvokeAsync<bool>("confirm",
+            $"Are you sure you want to delete customer '{customer.FullName}'?\n\nThis operation cannot be undone!");
+
+        if (confirmed)
+        {
+            try
+            {
+                await CustomerService.DeleteCustomerAsync(customer.CustomerId);
+                successMessage = $"Customer '{customer.FullName}' deleted";
+            }
+            catch (Exception ex)
+            {
+                errorMessage = $"Could not delete: {ex.Message}";
+            }
+        }
+    }
+
+    private void ViewCustomerDetails(Guid customerId)
+    {
+        NavigationManager.NavigateTo($"/customers/{customerId}");
+    }
+
+    // ============ REAL-TIME EVENT HANDLERS ============
+    private async Task HandleCustomerAdded(Customer customer)
+    {
+        customers.Insert(0, customer);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task HandleCustomerUpdated(Customer customer)
+    {
+        var index = customers.FindIndex(c => c.CustomerId == customer.CustomerId);
+        if (index >= 0)
+        {
+            customers[index] = customer;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task HandleCustomerDeleted(Guid customerId)
+    {
+        var customer = customers.FirstOrDefault(c => c.CustomerId == customerId);
+        if (customer != null)
+        {
+            customers.Remove(customer);
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        // Unregister event handlers
+        CustomerService.OnCustomerAdded -= HandleCustomerAdded;
+        CustomerService.OnCustomerUpdated -= HandleCustomerUpdated;
+        CustomerService.OnCustomerDeleted -= HandleCustomerDeleted;
+    }
+
+}

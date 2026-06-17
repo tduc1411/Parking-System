@@ -1,0 +1,126 @@
+@page "/register"
+@using ParkingSystem.Client.Services
+@using ParkingSystem.Shared.Models
+@inject CustomerService CustomerService
+@inject SimpleAuthStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+
+<PageTitle>Register</PageTitle>
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card shadow">
+                <div class="card-header bg-success text-white">
+                    <h4 class="mb-0">📝 Create an Account</h4>
+                </div>
+                <div class="card-body p-4">
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <div class="alert alert-danger">@errorMessage</div>
+                    }
+                    @if (!string.IsNullOrEmpty(successMessage))
+                    {
+                        <div class="alert alert-success">@successMessage</div>
+                    }
+
+                    <EditForm Model="registerRequest" OnValidSubmit="HandleRegister">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary />
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Full Name:</label>
+                            <InputText class="form-control" @bind-Value="registerRequest.FullName" />
+                            <ValidationMessage For="() => registerRequest.FullName" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Phone Number:</label>
+                            <InputText class="form-control" @bind-Value="registerRequest.Phone" />
+                            <ValidationMessage For="() => registerRequest.Phone" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Email (optional):</label>
+                            <InputText type="email" class="form-control" @bind-Value="registerRequest.Email" />
+                            <ValidationMessage For="() => registerRequest.Email" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Password:</label>
+                            <InputText type="password" class="form-control" @bind-Value="registerRequest.Password" />
+                            <ValidationMessage For="() => registerRequest.Password" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Confirm Password:</label>
+                            <InputText type="password" class="form-control" @bind-Value="registerRequest.ConfirmPassword" />
+                            <ValidationMessage For="() => registerRequest.ConfirmPassword" />
+                        </div>
+
+                        <button type="submit" class="btn btn-success w-100" disabled="@isLoading">
+                            @if (isLoading)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2"></span>
+                            }
+                            Register
+                        </button>
+                    </EditForm>
+
+                    <hr class="my-4" />
+                    <div class="text-center">
+                        <p class="mb-0">Already have an account? <a href="/login" class="fw-bold">Login</a></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private RegisterRequest registerRequest = new();
+    private string? errorMessage;
+    private string? successMessage;
+    private bool isLoading;
+
+    private async Task HandleRegister()
+    {
+        isLoading = true;
+        errorMessage = null;
+        successMessage = null;
+
+        try
+        {
+            var result = await CustomerService.RegisterCustomer(registerRequest);
+
+            if (result.Success)
+            {
+                if (result.UserInfo != null)
+                {
+                    await AuthStateProvider.MarkUserAsAuthenticated(result.UserInfo);
+                    successMessage = "Registration successful! Redirecting...";
+                    await Task.Delay(1500);
+                    Navigation.NavigateTo("/", forceLoad: true);
+                }
+                else
+                {
+                    successMessage = result.Message + " Redirecting to login page...";
+                    await Task.Delay(1500);
+                    Navigation.NavigateTo("/login");
+                }
+            }
+            else
+            {
+                errorMessage = result.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Connection error: {ex.Message}. Please check that the server is running.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}
