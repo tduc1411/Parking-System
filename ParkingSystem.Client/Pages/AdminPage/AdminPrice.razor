@@ -5,19 +5,19 @@
 @inject IJSRuntime JSRuntime
 @implements IDisposable
 
-<PageTitle>Admin - Price Management</PageTitle>
+<PageTitle>Quản Lý Giá - Admin</PageTitle>
 
 <div class="container-fluid">
     <div class="row mb-4">
         <div class="col">
-            <h3><i class="bi bi-cash-coin"></i> Pricing Management</h3>
+            <h3><i class="bi bi-cash-coin"></i> Quản Lý Bảng Giá</h3>
         </div>
         <div class="col-auto">
             <button class="btn btn-success" @onclick="OpenAddModal">
-                <i class="bi bi-plus-circle"></i> Add New Price
+                <i class="bi bi-plus-circle"></i> Thêm Giá Mới
             </button>
             <button class="btn btn-outline-primary ms-2" @onclick="LoadPrices">
-                <i class="bi bi-arrow-clockwise"></i> Refresh
+                <i class="bi bi-arrow-clockwise"></i> Làm mới
             </button>
         </div>
     </div>
@@ -34,24 +34,24 @@
     {
         <div class="text-center py-5">
             <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Loading...</span>
+                <span class="visually-hidden">Đang tải...</span>
             </div>
-            <p class="mt-2">Loading pricing list...</p>
+            <p class="mt-2">Đang tải danh sách giá...</p>
         </div>
     }
     else if (prices.Count == 0)
     {
         <div class="text-center py-5">
             <i class="bi bi-inbox" style="font-size: 3rem; color: #ccc;"></i>
-            <p class="text-muted mt-3">No pricing entries found</p>
+            <p class="text-muted mt-3">Chưa có bảng giá nào</p>
             <button class="btn btn-primary mt-2" @onclick="OpenAddModal">
-                <i class="bi bi-plus-circle"></i> Add First Price
+                <i class="bi bi-plus-circle"></i> Thêm Giá Đầu Tiên
             </button>
         </div>
     }
     else
     {
-        <!-- PRICE TABLE DISPLAY -->
+        <!-- TABLE HIỂN THỊ GIÁ -->
         <div class="card shadow-sm">
             <div class="card-body">
                 <div class="table-responsive">
@@ -60,22 +60,22 @@
                             <tr>
                                 <th style="width: 5%">#</th>
                                 <th style="width: 25%">
-                                    <i class="bi bi-car-front"></i> Vehicle Type
+                                    <i class="bi bi-car-front"></i> Loại Xe
                                 </th>
                                 <th style="width: 20%">
-                                    <i class="bi bi-cash-stack"></i> Hourly Price
+                                    <i class="bi bi-cash-stack"></i> Giá/Giờ
                                 </th>
                                 <th style="width: 15%">
-                                    <i class="bi bi-toggle-on"></i> Status
+                                    <i class="bi bi-toggle-on"></i> Trạng Thái
                                 </th>
                                 <th style="width: 15%">
-                                    <i class="bi bi-calendar"></i> Created At
+                                    <i class="bi bi-calendar"></i> Ngày Tạo
                                 </th>
                                 <th style="width: 15%">
-                                    <i class="bi bi-calendar-check"></i> Updated
+                                    <i class="bi bi-calendar-check"></i> Cập Nhật
                                 </th>
                                 <th style="width: 5%" class="text-center">
-                                    <i class="bi bi-gear"></i> Actions
+                                    <i class="bi bi-gear"></i> Thao Tác
                                 </th>
                             </tr>
                         </thead>
@@ -99,13 +99,13 @@
                                         @if (price.IsActive)
                                         {
                                             <span class="badge bg-success">
-                                                <i class="bi bi-check-circle"></i> Active
+                                                <i class="bi bi-check-circle"></i> Đang áp dụng
                                             </span>
                                         }
                                         else
                                         {
                                             <span class="badge bg-secondary">
-                                                <i class="bi bi-x-circle"></i> Inactive
+                                                <i class="bi bi-x-circle"></i> Ngừng áp dụng
                                             </span>
                                         }
                                     </td>
@@ -123,17 +123,17 @@
                                         <div class="btn-group" role="group">
                                             <button class="btn btn-sm btn-outline-primary" 
                                                     @onclick="() => OpenEditModal(price)"
-                                                    title="Edit">
+                                                    title="Chỉnh sửa">
                                                 <i class="bi bi-pencil"></i>
                                             </button>
                                             <button class="btn btn-sm @(price.IsActive ? "btn-outline-warning" : "btn-outline-success")" 
                                                     @onclick="() => ToggleStatus(price.PriceId)"
-                                                    title="@(price.IsActive ? "Disable" : "Enable")">
+                                                    title="@(price.IsActive ? "Tắt" : "Bật")">
                                                 <i class="bi bi-@(price.IsActive ? "toggle-on" : "toggle-off")"></i>
                                             </button>
                                             <button class="btn btn-sm btn-outline-danger" 
                                                     @onclick="() => DeletePrice(price.PriceId)"
-                                                    title="Delete"
+                                                    title="Xóa"
                                                     disabled="@price.IsActive">
                                                 <i class="bi bi-trash"></i>
                                             </button>
@@ -152,7 +152,7 @@
             <div class="col-md-4">
                 <div class="card bg-primary text-white shadow-sm">
                     <div class="card-body">
-                        <h6 class="card-title">Total Vehicle Types</h6>
+                        <h6 class="card-title">Tổng Số Loại Xe</h6>
                         <h3 class="mb-0">@prices.Count</h3>
                     </div>
                 </div>
@@ -160,7 +160,7 @@
             <div class="col-md-4">
                 <div class="card bg-success text-white shadow-sm">
                     <div class="card-body">
-                        <h6 class="card-title">Active</h6>
+                        <h6 class="card-title">Đang Áp Dụng</h6>
                         <h3 class="mb-0">@prices.Count(p => p.IsActive)</h3>
                     </div>
                 </div>
@@ -168,7 +168,7 @@
             <div class="col-md-4">
                 <div class="card bg-secondary text-white shadow-sm">
                     <div class="card-body">
-                        <h6 class="card-title">Inactive</h6>
+                        <h6 class="card-title">Ngừng Áp Dụng</h6>
                         <h3 class="mb-0">@prices.Count(p => !p.IsActive)</h3>
                     </div>
                 </div>
@@ -186,28 +186,28 @@
                 <div class="modal-header @(isEditMode ? "bg-warning" : "bg-success") text-white">
                     <h5 class="modal-title">
                         <i class="bi bi-@(isEditMode ? "pencil-square" : "plus-circle")"></i>
-                        @(isEditMode ? "Edit Price" : "Add New Price")
+                        @(isEditMode ? "Chỉnh Sửa Giá" : "Thêm Giá Mới")
                     </h5>
                     <button type="button" class="btn-close btn-close-white" @onclick="CloseModal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="mb-3">
                         <label class="form-label fw-bold">
-                            Vehicle Type <span class="text-danger">*</span>
+                            Loại Xe <span class="text-danger">*</span>
                         </label>
                         <input type="text" 
                                class="form-control form-control-lg" 
                                @bind="formModel.VehicleType" 
-                               placeholder="e.g. Motorbike, Car, Bicycle..."
+                               placeholder="VD: Xe máy, Ô tô, Xe đạp..."
                                disabled="@isEditMode" />
                         <small class="text-muted">
-                            @(isEditMode ? "Vehicle type cannot be changed on edit" : "Enter vehicle type")
+                            @(isEditMode ? "Không thể thay đổi loại xe khi chỉnh sửa" : "Nhập tên loại xe")
                         </small>
                     </div>
 
                     <div class="mb-3">
                         <label class="form-label fw-bold">
-                            Hourly Price (VND) <span class="text-danger">*</span>
+                            Giá Theo Giờ (VNĐ) <span class="text-danger">*</span>
                         </label>
                         <div class="input-group input-group-lg">
                             <input type="number" 
@@ -216,7 +216,7 @@
                                    placeholder="5000"
                                    min="0"
                                    step="1000" />
-                            <span class="input-group-text">VND/hour</span>
+                            <span class="input-group-text">VNĐ/giờ</span>
                         </div>
                     </div>
 
@@ -226,7 +226,7 @@
                                id="isActiveSwitch" 
                                @bind="formModel.IsActive" />
                         <label class="form-check-label fw-bold" for="isActiveSwitch">
-                            @(formModel.IsActive ? "✓ Active" : "✗ Inactive")
+                            @(formModel.IsActive ? "✓ Đang áp dụng" : "✗ Ngừng áp dụng")
                         </label>
                     </div>
 
@@ -239,7 +239,7 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" @onclick="CloseModal">
-                        <i class="bi bi-x-lg"></i> Cancel
+                        <i class="bi bi-x-lg"></i> Hủy
                     </button>
                     <button type="button" 
                             class="btn @(isEditMode ? "btn-warning" : "btn-success")" 
@@ -248,12 +248,12 @@
                         @if (isSubmitting)
                         {
                             <span class="spinner-border spinner-border-sm me-2"></span>
-                            <span>Processing...</span>
+                            <span>Đang xử lý...</span>
                         }
                         else
                         {
                             <i class="bi bi-check-circle"></i>
-                            <span>@(isEditMode ? "Update" : "Add")</span>
+                            <span>@(isEditMode ? "Cập Nhật" : "Thêm Mới")</span>
                         }
                     </button>
                 </div>
@@ -268,7 +268,7 @@
         <div class="d-flex">
             <div class="toast-body">
                 <i class="bi bi-check-circle-fill me-2"></i>
-                <span id="toastMessage">Action succeeded!</span>
+                <span id="toastMessage">Thao tác thành công!</span>
             </div>
             <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
         </div>
@@ -408,7 +408,7 @@
         }
         catch (Exception ex)
         {
-            errorMessage = $"Could not load data: {ex.Message}";
+            errorMessage = $"Không thể tải dữ liệu: {ex.Message}";
         }
         finally
         {
@@ -455,13 +455,13 @@
             // Validation
             if (string.IsNullOrWhiteSpace(formModel.VehicleType))
             {
-                modalError = "Please enter vehicle type";
+                modalError = "Vui lòng nhập loại xe";
                 return;
             }
 
             if (formModel.PricePerHour <= 0)
             {
-                modalError = "Hourly price must be greater than 0";
+                modalError = "Giá phải lớn hơn 0";
                 return;
             }
 
@@ -488,7 +488,7 @@
         }
         catch (Exception ex)
         {
-            modalError = $"Error: {ex.Message}";
+            modalError = $"Lỗi: {ex.Message}";
         }
         finally
         {
@@ -514,14 +514,14 @@
         }
         catch (Exception ex)
         {
-            await ShowToast($"Error: {ex.Message}", false);
+            await ShowToast($"Lỗi: {ex.Message}", false);
         }
     }
 
     private async Task DeletePrice(Guid priceId)
     {
         var confirmed = await JSRuntime.InvokeAsync<bool>("confirm", 
-            "Are you sure you want to delete this price? (Only inactive prices can be deleted)");
+            "Bạn có chắc muốn xóa giá này? (Chỉ xóa được giá đã ngừng áp dụng)");
 
         if (!confirmed) return;
 
@@ -541,7 +541,7 @@
         }
         catch (Exception ex)
         {
-            await ShowToast($"Error: {ex.Message}", false);
+            await ShowToast($"Lỗi: {ex.Message}", false);
         }
     }
 

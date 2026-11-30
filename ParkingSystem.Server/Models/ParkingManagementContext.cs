@@ -154,7 +154,7 @@ public partial class ParkingManagementContext : DbContext
             entity.Property(e => e.StaffId).HasColumnName("StaffID");
             entity.Property(e => e.Status)
                 .HasMaxLength(20)
-                .HasDefaultValue("InUse");
+                .HasDefaultValue("Active");
             entity.Property(e => e.VehicleId).HasColumnName("VehicleID");
 
             entity.HasOne(d => d.Slot).WithMany(p => p.ParkingRegistrations)

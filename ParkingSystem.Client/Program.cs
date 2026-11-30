@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using ParkingSystem.Client;
 using ParkingSystem.Client.Services;
+using Microsoft.JSInterop;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
@@ -28,6 +29,7 @@ builder.Services.AddBlazoredLocalStorage();
 builder.Services.AddAuthorizationCore();
 builder.Services.AddScoped<AuthenticationStateProvider, SimpleAuthStateProvider>();
 builder.Services.AddScoped<SimpleAuthStateProvider>();
+builder.Services.AddSingleton<AuthTokenStore>();
 builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<AdminService>();
 builder.Services.AddSingleton<IStaffManagementService, StaffManagementService>(); 
@@ -51,6 +53,18 @@ var host = builder.Build();
 // ============================
 // Initialize SignalR Connection
 // ============================
+// Nạp JWT đã lưu (nếu có) trước khi kết nối để hub nhận diện đúng người dùng
+var tokenStore = host.Services.GetRequiredService<AuthTokenStore>();
+try
+{
+    var js = host.Services.GetRequiredService<IJSRuntime>();
+    tokenStore.Token = await js.InvokeAsync<string?>("localStorage.getItem", AuthTokenStore.StorageKey);
+}
+catch (Exception ex)
+{
+    Console.WriteLine($"⚠️ Cannot read stored token: {ex.Message}");
+}
+
 var connectionService = host.Services.GetRequiredService<ISignalRConnectionService>();
 try
 {

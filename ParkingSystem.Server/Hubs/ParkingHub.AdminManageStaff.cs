@@ -36,7 +36,7 @@ namespace ParkingSystem.Server.Hubs
                 return new StaffListResponse
                 {
                     Success = true,
-                    Message = "Get all staffs successfully",
+                    Message = "Lấy danh sách staff thành công",
                     Staffs = staffs,
                     TotalCount = staffs.Count
                 };
@@ -47,7 +47,7 @@ namespace ParkingSystem.Server.Hubs
                 return new StaffListResponse
                 {
                     Success = false,
-                    Message = $"Error: {ex.Message}",
+                    Message = $"Lỗi: {ex.Message}",
                     Staffs = new List<StaffDto>(),
                     TotalCount = 0
                 };
@@ -67,7 +67,7 @@ namespace ParkingSystem.Server.Hubs
                     return new StaffOperationResponse
                     {
                         Success = false,
-                        Message = "Please enter full name"
+                        Message = "Vui lòng nhập họ tên"
                     };
                 }
 
@@ -76,7 +76,7 @@ namespace ParkingSystem.Server.Hubs
                     return new StaffOperationResponse
                     {
                         Success = false,
-                        Message = "Please enter username"
+                        Message = "Vui lòng nhập tên đăng nhập"
                     };
                 }
 
@@ -85,7 +85,7 @@ namespace ParkingSystem.Server.Hubs
                     return new StaffOperationResponse
                     {
                         Success = false,
-                        Message = "Please enter password"
+                        Message = "Vui lòng nhập mật khẩu"
                     };
                 }
 
@@ -98,7 +98,7 @@ namespace ParkingSystem.Server.Hubs
                     return new StaffOperationResponse
                     {
                         Success = false,
-                        Message = "Username already exists"
+                        Message = "Tên đăng nhập đã tồn tại"
                     };
                 }
 
@@ -134,7 +134,7 @@ namespace ParkingSystem.Server.Hubs
                 return new StaffOperationResponse
                 {
                     Success = true,
-                    Message = "Create staff successfully",
+                    Message = "Tạo nhân viên thành công",
                     Staff = staffDto
                 };
             }
@@ -144,7 +144,7 @@ namespace ParkingSystem.Server.Hubs
                 return new StaffOperationResponse
                 {
                     Success = false,
-                    Message = $"Error: {ex.Message}"
+                    Message = $"Lỗi: {ex.Message}"
                 };
             }
         }
@@ -164,7 +164,7 @@ namespace ParkingSystem.Server.Hubs
                     return new StaffOperationResponse
                     {
                         Success = false,
-                        Message = "Staff not found"
+                        Message = "Không tìm thấy nhân viên"
                     };
                 }
 
@@ -198,7 +198,7 @@ namespace ParkingSystem.Server.Hubs
                 return new StaffOperationResponse
                 {
                     Success = true,
-                    Message = "Update staff successfully",
+                    Message = "Cập nhật thành công",
                     Staff = staffDto
                 };
             }
@@ -208,7 +208,7 @@ namespace ParkingSystem.Server.Hubs
                 return new StaffOperationResponse
                 {
                     Success = false,
-                    Message = $"Error: {ex.Message}"
+                    Message = $"Lỗi: {ex.Message}"
                 };
             }
         }
@@ -228,7 +228,7 @@ namespace ParkingSystem.Server.Hubs
                     return new StaffOperationResponse
                     {
                         Success = false,
-                        Message = "Staff not found"
+                        Message = "Không tìm thấy nhân viên"
                     };
                 }
 
@@ -241,7 +241,7 @@ namespace ParkingSystem.Server.Hubs
                     return new StaffOperationResponse
                     {
                         Success = false,
-                        Message = "Cannot delete staff with registration history. Please deactivate instead of deleting."
+                        Message = "Không thể xóa nhân viên đã có lịch sử đăng ký. Vui lòng vô hiệu hóa thay vì xóa."
                     };
                 }
 
@@ -254,7 +254,7 @@ namespace ParkingSystem.Server.Hubs
                 return new StaffOperationResponse
                 {
                     Success = true,
-                    Message = "Delete staff successfully"
+                    Message = "Xóa nhân viên thành công"
                 };
             }
             catch (Exception ex)
@@ -263,7 +263,7 @@ namespace ParkingSystem.Server.Hubs
                 return new StaffOperationResponse
                 {
                     Success = false,
-                    Message = $"Error: {ex.Message}"
+                    Message = $"Lỗi: {ex.Message}"
                 };
             }
         }

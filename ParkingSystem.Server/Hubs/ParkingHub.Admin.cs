@@ -130,6 +130,9 @@ namespace ParkingSystem.Server.Hubs
                 if (report == null)
                     return false;
 
+                if (!await _context.Staff.AnyAsync(st => st.StaffId == newStaffId))
+                    throw new HubException("Staff not found");
+
                 var oldStaffId = report.AssignedStaffId;
                 report.AssignedStaffId = newStaffId;
                 report.UpdatedDate = DateTime.Now;
@@ -269,7 +272,7 @@ namespace ParkingSystem.Server.Hubs
                     return new UpsertPriceResponse
                     {
                         Success = false,
-                        Message = "Please enter vehicle type"
+                        Message = "Vui lòng nhập loại xe"
                     };
                 }
 
@@ -278,7 +281,7 @@ namespace ParkingSystem.Server.Hubs
                     return new UpsertPriceResponse
                     {
                         Success = false,
-                        Message = "Price must be greater than 0"
+                        Message = "Giá phải lớn hơn 0"
                     };
                 }
 
@@ -294,7 +297,7 @@ namespace ParkingSystem.Server.Hubs
                         return new UpsertPriceResponse
                         {
                             Success = false,
-                            Message = "Price not found"
+                            Message = "Không tìm thấy giá cần cập nhật"
                         };
                     }
 
@@ -309,7 +312,7 @@ namespace ParkingSystem.Server.Hubs
                             return new UpsertPriceResponse
                             {
                                 Success = false,
-                                Message = $"Vehicle type '{request.VehicleType}' already exists"
+                                Message = $"Loại xe '{request.VehicleType}' đã tồn tại"
                             };
                         }
                     }
@@ -333,7 +336,7 @@ namespace ParkingSystem.Server.Hubs
                         return new UpsertPriceResponse
                         {
                             Success = false,
-                            Message = $"Vehicle type '{request.VehicleType}' already exists"
+                            Message = $"Loại xe '{request.VehicleType}' đã tồn tại"
                         };
                     }
 
@@ -366,7 +369,7 @@ namespace ParkingSystem.Server.Hubs
                 return new UpsertPriceResponse
                 {
                     Success = true,
-                    Message = request.PriceId.HasValue ? "Update price successfully" : "Add new price successfully",
+                    Message = request.PriceId.HasValue ? "Cập nhật giá thành công" : "Thêm giá mới thành công",
                     Price = priceDto
                 };
             }
@@ -376,7 +379,7 @@ namespace ParkingSystem.Server.Hubs
                 return new UpsertPriceResponse
                 {
                     Success = false,
-                    Message = $"Server error: {ex.Message}"
+                    Message = $"Lỗi server: {ex.Message}"
                 };
             }
         }
@@ -397,7 +400,7 @@ namespace ParkingSystem.Server.Hubs
                     return new DeletePriceResponse
                     {
                         Success = false,
-                        Message = "Price not found"
+                        Message = "Không tìm thấy giá cần xóa"
                     };
                 }
 
@@ -415,7 +418,7 @@ namespace ParkingSystem.Server.Hubs
                 return new DeletePriceResponse
                 {
                     Success = true,
-                    Message = "Delete price successfully"
+                    Message = "Xóa giá thành công"
                 };
             }
             catch (Exception ex)
@@ -424,7 +427,7 @@ namespace ParkingSystem.Server.Hubs
                 return new DeletePriceResponse
                 {
                     Success = false,
-                    Message = $"Server error: {ex.Message}"
+                    Message = $"Lỗi server: {ex.Message}"
                 };
             }
         }
@@ -445,7 +448,7 @@ namespace ParkingSystem.Server.Hubs
                     return new UpsertPriceResponse
                     {
                         Success = false,
-                        Message = "Price not found"
+                        Message = "Không tìm thấy giá"
                     };
                 }
 
@@ -468,7 +471,7 @@ namespace ParkingSystem.Server.Hubs
                 return new UpsertPriceResponse
                 {
                     Success = true,
-                    Message = price.IsActive ? "Price activated" : "Price deactivated",
+                    Message = price.IsActive ? "Đã kích hoạt giá" : "Đã tắt giá",
                     Price = priceDto
                 };
             }
@@ -478,7 +481,7 @@ namespace ParkingSystem.Server.Hubs
                 return new UpsertPriceResponse
                 {
                     Success = false,
-                    Message = $"Server error: {ex.Message}"
+                    Message = $"Lỗi server: {ex.Message}"
                 };
             }
         }

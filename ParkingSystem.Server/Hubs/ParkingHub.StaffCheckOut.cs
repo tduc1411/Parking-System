@@ -59,7 +59,7 @@ namespace ParkingSystem.Server.Hubs
                     return new CalculateFeeResponse
                     {
                         Success = false,
-                        Message = "Registration not found"
+                        Message = "Không tìm thấy thông tin đăng ký"
                     };
                 }
 
@@ -68,14 +68,14 @@ namespace ParkingSystem.Server.Hubs
                     return new CalculateFeeResponse
                     {
                         Success = false,
-                        Message = "This registration has already been checked out"
+                        Message = "Đã check-out trước đó"
                     };
                 }
 
-                // Get price by vehicle type
-                var vehicleType = registration.Vehicle?.VehicleType ?? "Motorbike";
+                // Lấy giá theo loại xe
+                var vehicleType = registration.Vehicle?.VehicleType ?? "Xe máy";
                 var price = await _context.ParkingPrices
-                    .FirstOrDefaultAsync(p => p.VehicleType == vehicleType );
+                    .FirstOrDefaultAsync(p => p.VehicleType == vehicleType && p.IsActive);
 
                 if (price == null)
                 {
@@ -97,15 +97,15 @@ namespace ParkingSystem.Server.Hubs
 
                 // Format duration display
                 var durationDisplay = duration.Days > 0
-                    ? $"{duration.Days} days {duration.Hours} hours {duration.Minutes} minutes"
+                    ? $"{duration.Days} ngày {duration.Hours} giờ {duration.Minutes} phút"
                     : duration.Hours > 0
-                        ? $"{duration.Hours} hours {duration.Minutes} minutes"
-                        : $"{duration.Minutes} minutes";
+                        ? $"{duration.Hours} giờ {duration.Minutes} phút"
+                        : $"{duration.Minutes} phút";
 
                 return new CalculateFeeResponse
                 {
                     Success = true,
-                    Message = "Fee calculated successfully",
+                    Message = "Tính phí thành công",
                     SlotCode = registration.Slot?.SlotCode ?? "N/A",
                     VehiclePlateNumber = registration.Vehicle?.PlateNumber ?? "N/A",
                     VehicleType = vehicleType,
@@ -126,7 +126,7 @@ namespace ParkingSystem.Server.Hubs
                 return new CalculateFeeResponse
                 {
                     Success = false,
-                    Message = $"Error calculating fee: {ex.Message}"
+                    Message = $"Lỗi tính phí: {ex.Message}"
                 };
             }
         }
@@ -152,7 +152,7 @@ namespace ParkingSystem.Server.Hubs
                     return new CheckOutWithPaymentResponse
                     {
                         Success = false,
-                        Message = "Registration not found"
+                        Message = "Không tìm thấy thông tin đăng ký"
                     };
                 }
 
@@ -161,12 +161,27 @@ namespace ParkingSystem.Server.Hubs
                     return new CheckOutWithPaymentResponse
                     {
                         Success = false,
-                        Message = "This registration has already been checked out"
+                        Message = "Đã check-out trước đó"
+                    };
+                }
+
+                // Đóng registration nguyên tử để tránh check-out/thu tiền trùng
+                var closed = await _context.ParkingRegistrations
+                    .Where(r => r.RegistrationId == request.RegistrationId && r.Status != "CheckedOut")
+                    .ExecuteUpdateAsync(r => r.SetProperty(x => x.Status, "CheckedOut"));
+                if (closed == 0)
+                {
+                    return new CheckOutWithPaymentResponse
+                    {
+                        Success = false,
+                        Message = "Đã check-out trước đó"
                     };
                 }
 
                 // 2. Cập nhật registration
                 var checkOutTime = DateTime.Now;
+                // Số tiền do server tính, bỏ qua PaymentAmount từ client
+                var (_, serverAmount) = await ComputeFeeAsync(registration, checkOutTime);
                 registration.CheckOutTime = checkOutTime;
                 registration.Status = "CheckedOut";
 
@@ -181,7 +196,7 @@ namespace ParkingSystem.Server.Hubs
                 {
                     PaymentId = Guid.NewGuid(),
                     RegistrationId = registration.RegistrationId,
-                    Amount = request.PaymentAmount,
+                    Amount = serverAmount,
                     PaymentMethod = request.PaymentMethod,
                     PaymentDate = checkOutTime
                 };
@@ -194,15 +209,15 @@ namespace ParkingSystem.Server.Hubs
 
                 var duration = checkOutTime - registration.CheckInTime;
 
-                _logger.LogInformation($"Successfully checked out: Registration {request.RegistrationId}, Amount: {request.PaymentAmount}");
+                _logger.LogInformation($"Successfully checked out: Registration {request.RegistrationId}, Amount: {serverAmount}");
 
                 var response = new CheckOutWithPaymentResponse
                 {
                     Success = true,
-                    Message = "Check-out successful",
+                    Message = "Check-out thành công",
                     CheckOutTime = checkOutTime,
                     Duration = duration,
-                    TotalAmount = request.PaymentAmount,
+                    TotalAmount = serverAmount,
                     PaymentMethod = request.PaymentMethod,
                     PaymentId = payment.PaymentId
                 };
@@ -229,7 +244,7 @@ namespace ParkingSystem.Server.Hubs
                 return new CheckOutWithPaymentResponse
                 {
                     Success = false,
-                    Message = $"Server error: {ex.Message}"
+                    Message = $"Lỗi server: {ex.Message}"
                 };
             }
         }

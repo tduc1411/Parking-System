@@ -6,16 +6,16 @@
 @inject IJSRuntime JSRuntime
 @inject CustomerService CustomerService
 @inject UserService UserService
-<PageTitle>View Parking Slots</PageTitle>
+<PageTitle>Xem Chỗ Trống</PageTitle>
 
 <div class="container-fluid">
     <div class="row mb-4">
         <div class="col">
-            <h3><i class="bi bi-p-square-fill"></i> Parking Slot Management</h3>
+            <h3><i class="bi bi-p-square-fill"></i> Quản Lý Chỗ Đỗ Xe</h3>
         </div>
         <div class="col-auto">
             <button class="btn btn-outline-primary" @onclick="RefreshSlots">
-                <i class="bi bi-arrow-clockwise"></i> Refresh
+                <i class="bi bi-arrow-clockwise"></i> Làm mới
             </button>
         </div>
     </div>
@@ -28,7 +28,7 @@
         </div>
     }
 
-    <!-- Overview -->
+    <!-- Tổng quan -->
     @if (overview != null)
     {
         <div class="row mb-4">
@@ -37,7 +37,7 @@
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-center">
                             <div>
-                                <h6 class="card-title mb-0">Total Slots</h6>
+                                <h6 class="card-title mb-0">Tổng Số Chỗ</h6>
                                 <h3 class="mb-0">@overview.TotalSlots</h3>
                             </div>
                             <i class="bi bi-grid-3x3-gap-fill" style="font-size: 2.5rem; opacity: 0.5;"></i>
@@ -50,7 +50,7 @@
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-center">
                             <div>
-                                <h6 class="card-title mb-0">Available</h6>
+                                <h6 class="card-title mb-0">Chỗ Trống</h6>
                                 <h3 class="mb-0">@overview.AvailableSlots</h3>
                             </div>
                             <i class="bi bi-check-circle-fill" style="font-size: 2.5rem; opacity: 0.5;"></i>
@@ -63,7 +63,7 @@
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-center">
                             <div>
-                                <h6 class="card-title mb-0">Occupied</h6>
+                                <h6 class="card-title mb-0">Đã Sử Dụng</h6>
                                 <h3 class="mb-0">@overview.OccupiedSlots</h3>
                             </div>
                             <i class="bi bi-x-circle-fill" style="font-size: 2.5rem; opacity: 0.5;"></i>
@@ -76,7 +76,7 @@
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-center">
                             <div>
-                                <h6 class="card-title mb-0">Occupancy Rate</h6>
+                                <h6 class="card-title mb-0">Tỷ Lệ Lấp Đầy</h6>
                                 <h3 class="mb-0">@overview.OccupancyRate%</h3>
                             </div>
                             <i class="bi bi-pie-chart-fill" style="font-size: 2.5rem; opacity: 0.5;"></i>
@@ -91,21 +91,21 @@
     {
         <div class="text-center py-5">
             <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Loading...</span>
+                <span class="visually-hidden">Đang tải...</span>
             </div>
-            <p class="mt-2">Loading parking slot data...</p>
+            <p class="mt-2">Đang tải dữ liệu chỗ đỗ xe...</p>
         </div>
     }
     else if (parkingAreas.Count == 0)
     {
         <div class="text-center py-5">
             <i class="bi bi-inbox" style="font-size: 3rem; color: #ccc;"></i>
-            <p class="text-muted mt-3">There are no parking slots in the system</p>
+            <p class="text-muted mt-3">Chưa có chỗ đỗ xe nào trong hệ thống</p>
         </div>
     }
     else
     {
-        <!-- Display each area -->
+        <!-- Hiển thị theo từng khu vực -->
         @foreach (var area in parkingAreas)
         {
             <div class="card mb-4">
@@ -118,13 +118,13 @@
                         </div>
                         <div class="col-auto">
                             <span class="badge bg-success me-2">
-                                <i class="bi bi-check-circle"></i> Available: @area.AvailableSlots
+                                <i class="bi bi-check-circle"></i> Trống: @area.AvailableSlots
                             </span>
                             <span class="badge bg-danger me-2">
-                                <i class="bi bi-x-circle"></i> Occupied: @area.OccupiedSlots
+                                <i class="bi bi-x-circle"></i> Đã dùng: @area.OccupiedSlots
                             </span>
                             <span class="badge bg-info">
-                                Rate: @area.OccupancyRate%
+                                Tỷ lệ: @area.OccupancyRate%
                             </span>
                         </div>
                     </div>
@@ -140,7 +140,7 @@
                     </div>
                 </div>
                 <div class="card-body">
-                    <!-- Slots grid -->
+                    <!-- Grid hiển thị các slot -->
                     <div class="parking-grid">
                         @foreach (var slot in area.Slots)
                         {
@@ -148,7 +148,7 @@
                             
                             <div class="parking-slot @(slot.IsAvailable ? "available" : "occupied") @(isMySlot ? "my-slot" : "")"
                                  @onclick="() => OpenSlotModal(slot)"
-                                 title="@(slot.IsAvailable ? "Click to register" : isMySlot ? "Your slot - Click to view details" : "Occupied")">
+                                 title="@(slot.IsAvailable ? "Click để đăng ký" : isMySlot ? "Chỗ đỗ của bạn - Click để xem chi tiết" : "Đã có người sử dụng")">
                                 <div class="slot-icon">
                                     @if (slot.IsAvailable)
                                     {
@@ -167,7 +167,7 @@
                                 
                                 @if (isMySlot)
                                 {
-                                    <!-- Info for your slot -->
+                                    <!-- Chỉ hiển thị info nếu là slot của mình -->
                                     <div class="slot-info">
                                         <small class="d-block text-truncate fw-bold">
                                             <i class="bi bi-credit-card-2-front"></i> @slot.VehiclePlateNumber
@@ -179,16 +179,16 @@
                                             </small>
                                         }
                                         <div class="my-slot-badge">
-                                            <i class="bi bi-person-check-fill"></i> Yours
+                                            <i class="bi bi-person-check-fill"></i> Của bạn
                                         </div>
                                     </div>
                                 }
                                 else if (!slot.IsAvailable)
                                 {
-                                    <!-- Other's slot - show status only -->
+                                    <!-- Slot người khác - chỉ hiển thị trạng thái -->
                                     <div class="slot-status">
                                         <small class="text-muted">
-                                            <i class="bi bi-lock-fill"></i> Occupied
+                                            <i class="bi bi-lock-fill"></i> Đã sử dụng
                                         </small>
                                     </div>
                                 }
@@ -201,7 +201,7 @@
     }
 </div>
 
-<!-- Slot Detail Modal -->
+<!-- Modal Chi Tiết Slot -->
 @if (selectedSlot != null)
 {
     var isMySlot = !selectedSlot.IsAvailable && selectedSlot.CustomerId == currentCustomerId;
@@ -215,12 +215,12 @@
                         @if (isMySlot)
                         {
                             <i class="bi bi-star-fill"></i>
-                            <span>Your Parking Slot - @selectedSlot.SlotCode</span>
+                            <span>Chỗ Đỗ Của Bạn - @selectedSlot.SlotCode</span>
                         }
                         else
                         {
                             <i class="bi bi-info-circle"></i>
-                            <span>Slot Details - @selectedSlot.SlotCode</span>
+                            <span>Chi Tiết Chỗ Đỗ - @selectedSlot.SlotCode</span>
                         }
                     </h5>
                     <button type="button" class="btn-close btn-close-white" @onclick="CloseModal"></button>
@@ -228,34 +228,34 @@
                 <div class="modal-body">
                     @if (selectedSlot.IsAvailable)
                     {
-                        <!-- Available slot - vehicle selection -->
+                        <!-- Slot trống - Hiển thị danh sách xe để chọn -->
                         <div class="alert alert-success">
-                            <i class="bi bi-check-circle-fill"></i> This slot is available. Select a vehicle to register.
+                            <i class="bi bi-check-circle-fill"></i> Chỗ đỗ này đang trống. Chọn xe để đăng ký.
                         </div>
 
                         @if (isLoadingVehicles)
                         {
                             <div class="text-center py-4">
                                 <div class="spinner-border text-primary" role="status">
-                                    <span class="visually-hidden">Loading...</span>
+                                    <span class="visually-hidden">Đang tải...</span>
                                 </div>
-                                <p class="mt-2">Loading vehicle list...</p>
+                                <p class="mt-2">Đang tải danh sách xe...</p>
                             </div>
                         }
                         else if (customerVehicles.Count == 0)
                         {
                             <div class="text-center py-4">
                                 <i class="bi bi-car-front" style="font-size: 3rem; color: #6c757d;"></i>
-                                <p class="mt-3 mb-2">You have no vehicles in the system</p>
+                                <p class="mt-3 mb-2">Bạn chưa có xe nào trong hệ thống</p>
                                 <a href="/my-vehicles" class="btn btn-primary mt-2">
-                                    <i class="bi bi-plus-circle"></i> Add new vehicle
+                                    <i class="bi bi-plus-circle"></i> Thêm xe mới
                                 </a>
                             </div>
                         }
                         else
                         {
                             <h6 class="mb-3">
-                                <i class="bi bi-list-ul"></i> Choose your vehicle:
+                                <i class="bi bi-list-ul"></i> Chọn xe của bạn:
                             </h6>
                             <div class="list-group">
                                 @foreach (var vehicle in customerVehicles)
@@ -294,15 +294,15 @@
                     }
                     else if (isMySlot)
                     {
-                        <!-- My slot - show all info -->
+                        <!-- Slot của mình - Hiển thị đầy đủ thông tin -->
                         <div class="alert alert-primary">
-                            <i class="bi bi-star-fill"></i> This is your slot
+                            <i class="bi bi-star-fill"></i> Đây là chỗ đỗ mà bạn đang sử dụng
                         </div>
 
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <div class="info-item">
-                                    <label class="text-muted small">Plate Number</label>
+                                    <label class="text-muted small">Biển Số Xe</label>
                                     <div class="fw-bold fs-5">
                                         <i class="bi bi-credit-card-2-front text-primary"></i> @selectedSlot.VehiclePlateNumber
                                     </div>
@@ -310,7 +310,7 @@
                             </div>
                             <div class="col-md-6">
                                 <div class="info-item">
-                                    <label class="text-muted small">Vehicle Type</label>
+                                    <label class="text-muted small">Loại Xe</label>
                                     <div class="fw-bold">
                                         <i class="bi bi-car-front text-primary"></i> @(selectedSlot.VehicleType ?? "N/A")
                                     </div>
@@ -318,7 +318,7 @@
                             </div>
                             <div class="col-md-6">
                                 <div class="info-item">
-                                    <label class="text-muted small">Check-in Time</label>
+                                    <label class="text-muted small">Thời Gian Vào</label>
                                     <div class="fw-bold">
                                         <i class="bi bi-clock-history text-info"></i> @(selectedSlot.CheckInTime?.ToString("dd/MM/yyyy HH:mm") ?? "N/A")
                                     </div>
@@ -326,7 +326,7 @@
                             </div>
                             <div class="col-md-6">
                                 <div class="info-item">
-                                    <label class="text-muted small">Parking Duration</label>
+                                    <label class="text-muted small">Thời Gian Đỗ</label>
                                     <div class="fw-bold">
                                         <i class="bi bi-hourglass-split text-warning"></i> @(selectedSlot.ParkingDuration ?? "N/A")
                                     </div>
@@ -336,23 +336,23 @@
                     }
                     else
                     {
-                        <!-- Someone else's slot - hide details -->
+                        <!-- Slot của người khác - Không hiển thị thông tin -->
                         <div class="alert alert-secondary">
-                            <i class="bi bi-lock-fill"></i> This slot is currently in use by another customer
+                            <i class="bi bi-lock-fill"></i> Chỗ đỗ này đang được người khác sử dụng
                         </div>
 
                         <div class="text-center py-5">
                             <i class="bi bi-shield-lock" style="font-size: 4rem; color: #6c757d; opacity: 0.5;"></i>
                             <p class="text-muted mt-3 mb-0">
-                                Information about this slot is protected.<br/>
-                                You may only view full details for slots you have registered.
+                                Thông tin chỗ đỗ này được bảo mật.<br/>
+                                Bạn chỉ có thể xem thông tin chi tiết của chỗ đỗ mà bạn đã đăng ký.
                             </p>
                         </div>
                     }
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" @onclick="CloseModal" disabled="@isSubmitting">
-                        <i class="bi bi-x-lg"></i> Close
+                        <i class="bi bi-x-lg"></i> Đóng
                     </button>
                     
                     @if (selectedSlot.IsAvailable)
@@ -364,29 +364,29 @@
                             @if (isSubmitting)
                             {
                                 <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                                <span>Processing...</span>
+                                <span>Đang xử lý...</span>
                             }
                             else
                             {
                                 <i class="bi bi-check-lg"></i>
-                                <span>Register</span>
+                                <span>Đăng Ký</span>
                             }
                         </button>
                     }
                     else if (isMySlot)
                     {
-                        @* <button type="button" class="btn btn-danger" @onclick="HandleCheckOut" disabled="@isSubmitting">
+                        <button type="button" class="btn btn-danger" @onclick="HandleCheckOut" disabled="@isSubmitting">
                             @if (isSubmitting)
                             {
                                 <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                                <span>Processing...</span>
+                                <span>Đang xử lý...</span>
                             }
-                            else
+                            @* else
                             {
                                 <i class="bi bi-box-arrow-right"></i>
                                 <span>Check Out</span>
-                            }
-                        </button> *@
+                            } *@
+                        </button>
                     }
                 </div>
             </div>
@@ -400,7 +400,7 @@
         <div class="d-flex">
             <div class="toast-body">
                 <i class="bi bi-check-circle-fill me-2"></i>
-                <span id="toastMessage">Action was successful!</span>
+                <span id="toastMessage">Thao tác thành công!</span>
             </div>
             <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
         </div>
@@ -456,7 +456,7 @@
         box-shadow: 0 20px 35px rgba(0,0,0,0.15);
     }
 
-    /* Available slot */
+    /* Slot trống */
     .parking-slot.available {
         background: linear-gradient(135deg, #D1FAE5 0%, #A7F3D0 50%, #6EE7B7 100%);
         border: 2px solid #10B981;
@@ -477,7 +477,7 @@
         filter: drop-shadow(0 2px 4px rgba(16, 185, 129, 0.3));
     }
 
-    /* Occupied slot */
+    /* Slot đã sử dụng (người khác) */
     .parking-slot.occupied {
         background: linear-gradient(135deg, #FEE2E2 0%, #FECACA 50%, #FCA5A5 100%);
         border: 2px solid #EF4444;
@@ -498,7 +498,7 @@
         filter: drop-shadow(0 2px 4px rgba(239, 68, 68, 0.3));
     }
 
-    /* My slot - special yellow color */
+    /* Slot của mình - Màu vàng đặc biệt */
     .parking-slot.my-slot {
         background: linear-gradient(135deg, #FEF3C7 0%, #FDE047 50%, #FACC15 100%) !important;
         border: 3px solid #EAB308 !important;
@@ -717,7 +717,7 @@
         }
         catch (Exception ex)
         {
-            errorMessage = $"Unable to load data: {ex.Message}";
+            errorMessage = $"Không thể tải dữ liệu: {ex.Message}";
             Console.WriteLine($"[LoadParkingData Error] {ex}");
         }
         finally
@@ -736,7 +736,7 @@
         }
         catch (Exception ex)
         {
-            errorMessage = "Failed to load vehicle list. Please try again.";
+            errorMessage = "Không thể tải danh sách xe. Vui lòng thử lại.";
             Console.WriteLine($"[LoadVehicles Error] {ex.Message}");
         }
         finally
@@ -748,7 +748,7 @@
     private async Task RefreshSlots()
     {
         await LoadParkingData();
-        await ShowToast("Parking slot list refreshed");
+        await ShowToast("Đã làm mới danh sách chỗ đỗ");
     }
 
     private async Task OpenSlotModal(ParkingSlotDto slot)
@@ -761,12 +761,12 @@
         
         Console.WriteLine($"[OpenSlotModal] Slot: {slot.SlotCode}, IsAvailable: {slot.IsAvailable}, IsMySlot: {isMySlot}");
         
-        // If slot is available, load vehicle list
+        // Nếu slot trống, load danh sách xe
         if (slot.IsAvailable)
         {
             await LoadCustomerVehicles();
         }
-        // If slot belongs to someone else, do nothing (just show locked message)
+        // Nếu slot của người khác, không làm gì (chỉ hiển thị thông báo bảo mật)
         else if (!isMySlot)
         {
             Console.WriteLine($"[OpenSlotModal] This slot belongs to another customer");
@@ -796,7 +796,7 @@
     {
         if (selectedSlot == null || selectedVehicle == null)
         {
-            registrationError = "Please select a vehicle to register.";
+            registrationError = "Vui lòng chọn xe để đăng ký";
             return;
         }
 
@@ -818,18 +818,18 @@
             
             if (response.Success)
             {
-                await ShowToast($"Successfully registered slot {selectedSlot.SlotCode} for vehicle {selectedVehicle.PlateNumber}!");
+                await ShowToast($"Đăng ký thành công chỗ đỗ {selectedSlot.SlotCode} cho xe {selectedVehicle.PlateNumber}!");
                 CloseModal();
                 await RefreshSlots();
             }
             else
             {
-                registrationError = response.Message ?? "Registration failed. Please try again.";
+                registrationError = response.Message ?? "Đăng ký thất bại. Vui lòng thử lại.";
             }
         }
         catch (Exception ex)
         {
-            registrationError = $"An error occurred: {ex.Message}";
+            registrationError = $"Có lỗi xảy ra: {ex.Message}";
             Console.WriteLine($"[SubmitRegistration Error] {ex}");
         }
         finally
@@ -842,21 +842,21 @@
     {
         if (selectedSlot?.CurrentRegistrationId == null)
         {
-            await ShowToast("Parking registration information not found.", false);
+            await ShowToast("Không tìm thấy thông tin đăng ký", false);
             return;
         }
 
-        // Make sure this is my slot
+        // Kiểm tra xem có phải slot của mình không
         if (selectedSlot.CustomerId != currentCustomerId)
         {
-            await ShowToast("You do not have permission to check out this slot.", false);
+            await ShowToast("Bạn không có quyền check out chỗ đỗ này", false);
             return;
         }
 
         try
         {
             var confirmed = await JSRuntime.InvokeAsync<bool>("confirm", 
-                $"Are you sure you want to check out for vehicle {selectedSlot.VehiclePlateNumber}?");
+                $"Bạn có chắc muốn check out cho xe {selectedSlot.VehiclePlateNumber}?");
 
             if (!confirmed)
                 return;
@@ -877,18 +877,18 @@
                 var duration = response.Duration.HasValue 
                     ? $"{response.Duration.Value.Hours}h {response.Duration.Value.Minutes}m" 
                     : "N/A";
-                await ShowToast($"Checked out successfully! Parking duration: {duration}");
+                await ShowToast($"Check out thành công! Thời gian đỗ: {duration}");
                 CloseModal();
                 await RefreshSlots();
             }
             else
             {
-                await ShowToast(response.Message ?? "Check out failed", false);
+                await ShowToast(response.Message ?? "Check out thất bại", false);
             }
         }
         catch (Exception ex)
         {
-            await ShowToast($"Error: {ex.Message}", false);
+            await ShowToast($"Lỗi: {ex.Message}", false);
             Console.WriteLine($"[HandleCheckOut Error] {ex}");
         }
         finally

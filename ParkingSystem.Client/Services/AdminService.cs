@@ -24,6 +24,7 @@ namespace ParkingSystem.Client.Services
             RegisterEventHandlers();
         }
 
+
         private void RegisterEventHandlers()
         {
             Connection.On<ParkingPriceDto>("OnPriceUpdated", (price) =>
@@ -45,8 +46,8 @@ namespace ParkingSystem.Client.Services
         {
             if (Connection?.State != HubConnectionState.Connected)
             {
-                _logger.LogError("SignalR not connected. State: {State}", Connection?.State);
-                throw new InvalidOperationException($"SignalR not connected. Current state: {Connection?.State}. Please check the server connection and try again.");
+                _logger.LogError("SignalR chưa kết nối. State: {State}", Connection?.State);
+                throw new InvalidOperationException($"SignalR chưa kết nối. Trạng thái hiện tại: {Connection?.State}. Vui lòng kiểm tra kết nối server và thử lại.");
             }
         }
 
@@ -104,7 +105,7 @@ namespace ParkingSystem.Client.Services
                 return new UpsertPriceResponse
                 {
                     Success = false,
-                    Message = $"Connection error: {ex.Message}"
+                    Message = $"Lỗi kết nối: {ex.Message}"
                 };
             }
         }
@@ -125,13 +126,13 @@ namespace ParkingSystem.Client.Services
                 return new DeletePriceResponse
                 {
                     Success = false,
-                    Message = $"Connection error: {ex.Message}"
+                    Message = $"Lỗi kết nối: {ex.Message}"
                 };
             }
         }
 
         /// <summary>
-        /// Toggle active/inactive status - Admin only
+        /// Toggle trạng thái active/inactive - Admin only
         /// </summary>
         public async Task<UpsertPriceResponse> TogglePriceStatus(Guid priceId)
         {
@@ -146,7 +147,7 @@ namespace ParkingSystem.Client.Services
                 return new UpsertPriceResponse
                 {
                     Success = false,
-                    Message = $"Connection error: {ex.Message}"
+                    Message = $"Lỗi kết nối: {ex.Message}"
                 };
             }
         }        

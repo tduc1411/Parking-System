@@ -9,11 +9,13 @@ namespace ParkingSystem.Client.Services;
 public class SimpleAuthStateProvider : AuthenticationStateProvider
 {
     private readonly ILocalStorageService _localStorage;
+    private readonly AuthTokenStore _tokenStore;
     private const string USER_KEY = "currentUser";
 
-    public SimpleAuthStateProvider(ILocalStorageService localStorage)
+    public SimpleAuthStateProvider(ILocalStorageService localStorage, AuthTokenStore tokenStore)
     {
         _localStorage = localStorage;
+        _tokenStore = tokenStore;
     }
 
     public override async Task<AuthenticationState> GetAuthenticationStateAsync()
@@ -54,10 +56,16 @@ public class SimpleAuthStateProvider : AuthenticationStateProvider
         }
     }
 
-    public async Task MarkUserAsAuthenticated(UserInfo user)
+    public async Task MarkUserAsAuthenticated(UserInfo user, string? token = null)
     {
         var userJson = JsonSerializer.Serialize(user);
         await _localStorage.SetItemAsStringAsync(USER_KEY, userJson);
+
+        if (!string.IsNullOrEmpty(token))
+        {
+            await _localStorage.SetItemAsStringAsync(AuthTokenStore.StorageKey, token);
+            _tokenStore.Token = token;
+        }
 
         var claims = new[]
         {
@@ -77,6 +85,8 @@ public class SimpleAuthStateProvider : AuthenticationStateProvider
     public async Task MarkUserAsLoggedOut()
     {
         await _localStorage.RemoveItemAsync(USER_KEY);
+        await _localStorage.RemoveItemAsync(AuthTokenStore.StorageKey);
+        _tokenStore.Token = null;
 
         var identity = new ClaimsIdentity();
         var claimsPrincipal = new ClaimsPrincipal(identity);

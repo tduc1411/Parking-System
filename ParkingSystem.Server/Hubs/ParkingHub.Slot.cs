@@ -35,7 +35,7 @@ namespace ParkingSystem.Server.Hubs
                 return new ParkingHistoryResponse
                 {
                     Success = true,
-                    Message = "Successfully fetched parking history",
+                    Message = "Lấy lịch sử thành công",
                     Histories = histories,
                     TotalRecords = histories.Count,
                     ActiveParking = activeCount
@@ -47,7 +47,7 @@ namespace ParkingSystem.Server.Hubs
                 return new ParkingHistoryResponse
                 {
                     Success = false,
-                    Message = $"Error: {ex.Message}",
+                    Message = $"Lỗi: {ex.Message}",
                     Histories = new List<ParkingHistoryDto>(),
                     TotalRecords = 0,
                     ActiveParking = 0
@@ -150,7 +150,7 @@ namespace ParkingSystem.Server.Hubs
                     return new RegisterParkingResponse
                     {
                         Success = false,
-                        Message = "Slot not found"
+                        Message = "Không tìm thấy chỗ đỗ"
                     };
                 }
 
@@ -159,13 +159,13 @@ namespace ParkingSystem.Server.Hubs
                     return new RegisterParkingResponse
                     {
                         Success = false,
-                        Message = "This slot is already in use"
+                        Message = "Chỗ đỗ này đã được sử dụng"
                     };
                 }
 
                 // 2. Xử lý Customer
                 Customer customer;
-
+                
                 if (request.CustomerId.HasValue)
                 {
                     // Customer đã tồn tại
@@ -175,7 +175,7 @@ namespace ParkingSystem.Server.Hubs
                         return new RegisterParkingResponse
                         {
                             Success = false,
-                            Message = "Customer not found"
+                            Message = "Không tìm thấy khách hàng"
                         };
                     }
                 }
@@ -187,20 +187,20 @@ namespace ParkingSystem.Server.Hubs
                         return new RegisterParkingResponse
                         {
                             Success = false,
-                            Message = "Please enter customer name"
+                            Message = "Vui lòng nhập tên khách hàng"
                         };
                     }
 
                     // Kiểm tra số điện thoại đã tồn tại chưa
                     var existingCustomer = await _context.Customers
                         .FirstOrDefaultAsync(c => c.Phone == request.CustomerPhone);
-
+                    
                     if (existingCustomer != null)
                     {
                         return new RegisterParkingResponse
                         {
                             Success = false,
-                            Message = "This phone number is already registered. Please check again."
+                            Message = "Số điện thoại này đã được đăng ký. Vui lòng kiểm tra lại."
                         };
                     }
 
@@ -212,7 +212,7 @@ namespace ParkingSystem.Server.Hubs
                         Email = request.CustomerEmail,
                         PasswordHash = BCrypt.Net.BCrypt.HashPassword($"customer_{request.CustomerPhone}") // Default password
                     };
-
+                    
                     _context.Customers.Add(customer);
                     _logger.LogInformation($"Created new customer: {customer.FullName} - {customer.Phone}");
                 }
@@ -229,7 +229,7 @@ namespace ParkingSystem.Server.Hubs
                         return new RegisterParkingResponse
                         {
                             Success = false,
-                            Message = "Vehicle not found"
+                            Message = "Không tìm thấy xe"
                         };
                     }
 
@@ -245,7 +245,7 @@ namespace ParkingSystem.Server.Hubs
                         return new RegisterParkingResponse
                         {
                             Success = false,
-                            Message = $"Vehicle {vehicle.PlateNumber} is parked at slot {existingActiveReg.Slot?.SlotCode}. Please check out first."
+                            Message = $"Xe {vehicle.PlateNumber} đang đỗ ở chỗ {existingActiveReg.Slot?.SlotCode}. Vui lòng check-out trước."
                         };
                     }
                 }
@@ -257,7 +257,7 @@ namespace ParkingSystem.Server.Hubs
                         return new RegisterParkingResponse
                         {
                             Success = false,
-                            Message = "Please enter vehicle plate number"
+                            Message = "Vui lòng nhập biển số xe"
                         };
                     }
 
@@ -278,7 +278,7 @@ namespace ParkingSystem.Server.Hubs
                             return new RegisterParkingResponse
                             {
                                 Success = false,
-                                Message = $"Plate number {request.PlateNumber} has already been registered by another customer"
+                                Message = $"Biển số {request.PlateNumber} đã được đăng ký bởi khách hàng khác"
                             };
                         }
                     }
@@ -311,6 +311,18 @@ namespace ParkingSystem.Server.Hubs
                 _context.ParkingRegistrations.Add(registration);
 
                 // 5. Cập nhật trạng thái slot
+                // Chiếm slot nguyên tử: chỉ thành công nếu slot vẫn còn Available
+                var claimed = await _context.ParkingSlots
+                    .Where(s => s.SlotId == request.SlotId && s.Status == "Available")
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "InUse"));
+                if (claimed == 0)
+                {
+                    return new RegisterParkingResponse
+                    {
+                        Success = false,
+                        Message = "Chỗ đỗ này đã được sử dụng"
+                    };
+                }
                 slot.Status = "InUse";
 
                 // 6. Lưu tất cả thay đổi
@@ -344,7 +356,7 @@ namespace ParkingSystem.Server.Hubs
                 var response = new RegisterParkingResponse
                 {
                     Success = true,
-                    Message = "Parking slot registered successfully",
+                    Message = "Đăng ký chỗ đỗ thành công",
                     RegistrationId = registration.RegistrationId,
                     CustomerId = customer.CustomerId,
                     VehicleId = vehicle.VehicleId,
@@ -365,7 +377,7 @@ namespace ParkingSystem.Server.Hubs
                 return new RegisterParkingResponse
                 {
                     Success = false,
-                    Message = $"Server error: {ex.Message}"
+                    Message = $"Lỗi server: {ex.Message}"
                 };
             }
         }
@@ -398,15 +410,15 @@ namespace ParkingSystem.Server.Hubs
         {
             try
             {
-                _logger.LogInformation("Start fetching slots by area...");
-
-                // Check DB connection
+                _logger.LogInformation("Bắt đầu lấy slots theo khu vực...");
+                
+                // Kiểm tra kết nối database
                 var totalCount = await _context.ParkingSlots.CountAsync();
-                _logger.LogInformation($"Total slots in database: {totalCount}");
-
+                _logger.LogInformation($"Tổng số slots trong database: {totalCount}");
+                
                 if (totalCount == 0)
                 {
-                    _logger.LogWarning("No slots found in database!");
+                    _logger.LogWarning("Không có slots nào trong database!");
                     return new List<ParkingAreaDto>();
                 }
 
@@ -418,14 +430,14 @@ namespace ParkingSystem.Server.Hubs
                     .OrderBy(s => s.SlotCode)
                     .ToListAsync();
 
-                _logger.LogInformation($"Fetched {allSlots.Count} slots from database");
+                _logger.LogInformation($"Đã lấy được {allSlots.Count} slots từ database");
 
                 // Nhóm slots theo ký tự đầu tiên (Zone/Area)
                 var groupedSlots = allSlots
                     .GroupBy(s => s.SlotCode.Length > 0 ? s.SlotCode[0].ToString().ToUpper() : "Unknown")
                     .Select(g => new ParkingAreaDto
                     {
-                        AreaName = $"Zone {g.Key}",
+                        AreaName = $"Khu {g.Key}",
                         TotalSlots = g.Count(),
                         AvailableSlots = g.Count(s => s.Status == "Available"),
                         OccupiedSlots = g.Count(s => s.Status == "InUse" || s.Status == "Occupied"),
@@ -452,12 +464,12 @@ namespace ParkingSystem.Server.Hubs
                     .OrderBy(a => a.AreaName)
                     .ToList();
 
-                _logger.LogInformation($"Grouped into {groupedSlots.Count} areas");
+                _logger.LogInformation($"Đã nhóm thành {groupedSlots.Count} khu vực");
                 return groupedSlots;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error getting slots by area: {Message}", ex.Message);
+                _logger.LogError(ex, "Lỗi khi lấy slots theo khu vực: {Message}", ex.Message);
                 throw new HubException($"Error getting slots by area: {ex.Message}");
             }
         }
@@ -466,18 +478,18 @@ namespace ParkingSystem.Server.Hubs
         {
             try
             {
-                _logger.LogInformation("Start fetching parking overview...");
-
+                _logger.LogInformation("Bắt đầu lấy tổng quan parking...");
+                
                 var totalSlots = await _context.ParkingSlots.CountAsync();
-                _logger.LogInformation($"Total slots: {totalSlots}");
-
+                _logger.LogInformation($"Tổng số slots: {totalSlots}");
+                
                 var availableSlots = await _context.ParkingSlots
                     .CountAsync(s => s.Status == "Available");
-                _logger.LogInformation($"Available slots: {availableSlots}");
-
+                _logger.LogInformation($"Số slots trống: {availableSlots}");
+                
                 var occupiedSlots = await _context.ParkingSlots
                     .CountAsync(s => s.Status == "InUse" || s.Status == "Occupied");
-                _logger.LogInformation($"Occupied slots: {occupiedSlots}");
+                _logger.LogInformation($"Số slots đã sử dụng: {occupiedSlots}");
 
                 var overview = new ParkingOverviewDto
                 {
@@ -489,12 +501,12 @@ namespace ParkingSystem.Server.Hubs
                         : 0
                 };
 
-                _logger.LogInformation($"Overview complete: Total={overview.TotalSlots}, Available={overview.AvailableSlots}, Occupied={overview.OccupiedSlots}");
+                _logger.LogInformation($"Hoàn thành lấy tổng quan: Total={overview.TotalSlots}, Available={overview.AvailableSlots}, Occupied={overview.OccupiedSlots}");
                 return overview;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error fetching parking overview: {Message}", ex.Message);
+                _logger.LogError(ex, "Lỗi khi lấy tổng quan parking: {Message}", ex.Message);
                 throw new HubException($"Error getting parking overview: {ex.Message}");
             }
         }
@@ -513,7 +525,7 @@ namespace ParkingSystem.Server.Hubs
 
                 if (slot == null)
                 {
-                    throw new HubException($"Slot not found with ID: {id}");
+                    throw new HubException($"Không tìm thấy slot với ID: {id}");
                 }
 
                 var currentReg = slot.ParkingRegistrations
@@ -537,7 +549,7 @@ namespace ParkingSystem.Server.Hubs
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error fetching slot {id}");
+                _logger.LogError(ex, $"Lỗi khi lấy slot {id}");
                 throw new HubException($"Error getting slot: {ex.Message}");
             }
         }
@@ -561,7 +573,7 @@ namespace ParkingSystem.Server.Hubs
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error getting available slots");
+                _logger.LogError(ex, "Lỗi khi lấy slots trống");
                 throw new HubException($"Error getting available slots: {ex.Message}");
             }
         }
@@ -574,7 +586,17 @@ namespace ParkingSystem.Server.Hubs
 
                 if (slot == null)
                 {
-                    throw new HubException($"Slot not found with ID: {id}");
+                    throw new HubException($"Không tìm thấy slot với ID: {id}");
+                }
+
+                if (!ValidSlotStatuses.Contains(status))
+                {
+                    throw new HubException($"Trạng thái slot không hợp lệ: {status}");
+                }
+
+                if (status != "InUse" && await SlotHasActiveRegistrationAsync(slot.SlotId))
+                {
+                    throw new HubException("Slot đang có xe, vui lòng check-out trước khi đổi trạng thái");
                 }
 
                 slot.Status = status;
@@ -594,7 +616,7 @@ namespace ParkingSystem.Server.Hubs
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error updating slot status {id}");
+                _logger.LogError(ex, $"Lỗi khi cập nhật trạng thái slot {id}");
                 throw new HubException($"Error updating slot status: {ex.Message}");
             }
         }
@@ -611,7 +633,7 @@ namespace ParkingSystem.Server.Hubs
                     return new RegisterParkingResponse
                     {
                         Success = false,
-                        Message = "Slot not found"
+                        Message = "Không tìm thấy chỗ đỗ"
                     };
                 }
 
@@ -620,7 +642,7 @@ namespace ParkingSystem.Server.Hubs
                     return new RegisterParkingResponse
                     {
                         Success = false,
-                        Message = "This slot is already in use"
+                        Message = "Chỗ đỗ này đã được sử dụng"
                     };
                 }
 
@@ -634,20 +656,38 @@ namespace ParkingSystem.Server.Hubs
                         return new RegisterParkingResponse
                         {
                             Success = false,
-                            Message = "Customer not found"
+                            Message = "Không tìm thấy khách hàng"
                         };
                     }
                 }
                 else
                 {
                     // Tạo khách hàng mới
+                    if (string.IsNullOrWhiteSpace(request.CustomerName))
+                    {
+                        return new RegisterParkingResponse
+                        {
+                            Success = false,
+                            Message = "Vui lòng nhập tên khách hàng"
+                        };
+                    }
+
+                    if (await _context.Customers.AnyAsync(c => c.Phone == request.CustomerPhone))
+                    {
+                        return new RegisterParkingResponse
+                        {
+                            Success = false,
+                            Message = "Số điện thoại này đã được đăng ký. Vui lòng kiểm tra lại."
+                        };
+                    }
+
                     customer = new Customer
                     {
                         CustomerId = Guid.NewGuid(),
                         FullName = request.CustomerName,
                         Phone = request.CustomerPhone,
                         Email = request.CustomerEmail,
-                        PasswordHash = "default_hash" // TODO: Generate proper hash
+                        PasswordHash = BCrypt.Net.BCrypt.HashPassword($"customer_{request.CustomerPhone}")
                     };
                     _context.Customers.Add(customer);
                 }
@@ -669,9 +709,28 @@ namespace ParkingSystem.Server.Hubs
                 }
                 else
                 {
-                    // Update vehicle info if needed
-                    vehicle.VehicleType = request.VehicleType;
-                    vehicle.CustomerId = customer.CustomerId;
+                    // Không cho chuyển xe sang khách khác
+                    if (vehicle.CustomerId != customer.CustomerId)
+                    {
+                        return new RegisterParkingResponse
+                        {
+                            Success = false,
+                            Message = $"Biển số {request.PlateNumber} đã được đăng ký bởi khách hàng khác"
+                        };
+                    }
+
+                    var vehicleActiveReg = await _context.ParkingRegistrations
+                        .Include(r => r.Slot)
+                        .FirstOrDefaultAsync(r => r.VehicleId == vehicle.VehicleId &&
+                                                  (r.Status == "Active" || r.Status == "CheckedIn"));
+                    if (vehicleActiveReg != null)
+                    {
+                        return new RegisterParkingResponse
+                        {
+                            Success = false,
+                            Message = $"Xe {vehicle.PlateNumber} đang đỗ ở chỗ {vehicleActiveReg.Slot?.SlotCode}. Vui lòng check-out trước."
+                        };
+                    }
                 }
 
                 // 4. Tạo parking registration
@@ -687,6 +746,18 @@ namespace ParkingSystem.Server.Hubs
                 _context.ParkingRegistrations.Add(registration);
 
                 // 5. Cập nhật trạng thái slot
+                // Chiếm slot nguyên tử: chỉ thành công nếu slot vẫn còn Available
+                var claimed = await _context.ParkingSlots
+                    .Where(s => s.SlotId == request.SlotId && s.Status == "Available")
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "InUse"));
+                if (claimed == 0)
+                {
+                    return new RegisterParkingResponse
+                    {
+                        Success = false,
+                        Message = "Chỗ đỗ này đã được sử dụng"
+                    };
+                }
                 slot.Status = "InUse";
 
                 // 6. Lưu tất cả thay đổi
@@ -721,7 +792,7 @@ namespace ParkingSystem.Server.Hubs
                 var response = new RegisterParkingResponse
                 {
                     Success = true,
-                    Message = "Parking slot registered successfully",
+                    Message = "Đăng ký chỗ đỗ thành công",
                     RegistrationId = registration.RegistrationId,
                     CustomerId = customer.CustomerId,
                     VehicleId = vehicle.VehicleId,
@@ -738,11 +809,11 @@ namespace ParkingSystem.Server.Hubs
             catch (Exception ex)
             {
                 await transaction.RollbackAsync();
-                _logger.LogError(ex, "Error registering parking");
+                _logger.LogError(ex, "Lỗi khi đăng ký parking");
                 return new RegisterParkingResponse
                 {
                     Success = false,
-                    Message = $"Server error: {ex.Message}"
+                    Message = $"Lỗi server: {ex.Message}"
                 };
             }
         }
@@ -760,7 +831,7 @@ namespace ParkingSystem.Server.Hubs
                     return new RegisterParkingResponse
                     {
                         Success = false,
-                        Message = "Slot not found"
+                        Message = "Không tìm thấy chỗ đỗ"
                     };
                 }
 
@@ -769,7 +840,7 @@ namespace ParkingSystem.Server.Hubs
                     return new RegisterParkingResponse
                     {
                         Success = false,
-                        Message = "This slot is already in use"
+                        Message = "Chỗ đỗ này đã được sử dụng"
                     };
                 }
 
@@ -783,10 +854,19 @@ namespace ParkingSystem.Server.Hubs
                         return new RegisterParkingResponse
                         {
                             Success = false,
-                            Message = "Customer not found"
+                            Message = "Không tìm thấy khách hàng"
                         };
                     }
                 }
+                else
+                {
+                    return new RegisterParkingResponse
+                    {
+                        Success = false,
+                        Message = "Thiếu thông tin khách hàng"
+                    };
+                }
+
                 // 3. ⭐ KIỂM TRA XE ĐÃ ĐANG ĐỖ Ở SLOT KHÁC CHƯA
                 var existingActiveRegistration = await _context.ParkingRegistrations
                     .Include(r => r.Slot)
@@ -799,7 +879,7 @@ namespace ParkingSystem.Server.Hubs
                     return new RegisterParkingResponse
                     {
                         Success = false,
-                        Message = $"This vehicle is currently parked at slot {existingActiveRegistration.Slot?.SlotCode}. Please check out before registering a new slot."
+                        Message = $"Xe này đang đỗ ở chỗ {existingActiveRegistration.Slot?.SlotCode}. Vui lòng check-out trước khi đăng ký chỗ mới."
                     };
                 }
 
@@ -812,7 +892,7 @@ namespace ParkingSystem.Server.Hubs
                     return new RegisterParkingResponse
                     {
                         Success = false,
-                        Message = "Vehicle not found"
+                        Message = "Không tìm thấy xe"
                     };
                 }
 
@@ -821,7 +901,7 @@ namespace ParkingSystem.Server.Hubs
                     return new RegisterParkingResponse
                     {
                         Success = false,
-                        Message = "This vehicle does not belong to you"
+                        Message = "Xe này không thuộc về bạn"
                     };
                 }
 
@@ -838,6 +918,18 @@ namespace ParkingSystem.Server.Hubs
                 _context.ParkingRegistrations.Add(registration);
 
                 // 5. Cập nhật trạng thái slot
+                // Chiếm slot nguyên tử: chỉ thành công nếu slot vẫn còn Available
+                var claimed = await _context.ParkingSlots
+                    .Where(s => s.SlotId == request.SlotId && s.Status == "Available")
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "InUse"));
+                if (claimed == 0)
+                {
+                    return new RegisterParkingResponse
+                    {
+                        Success = false,
+                        Message = "Chỗ đỗ này đã được sử dụng"
+                    };
+                }
                 slot.Status = "InUse";
 
                 // 6. Lưu tất cả thay đổi
@@ -872,7 +964,7 @@ namespace ParkingSystem.Server.Hubs
                 var response = new RegisterParkingResponse
                 {
                     Success = true,
-                    Message = "Parking slot registered successfully",
+                    Message = "Đăng ký chỗ đỗ thành công",
                     RegistrationId = registration.RegistrationId,
                     CustomerId = request.CustomerId,
                     VehicleId = request.VehicleId,
@@ -893,7 +985,7 @@ namespace ParkingSystem.Server.Hubs
                 return new RegisterParkingResponse
                 {
                     Success = false,
-                    Message = $"Server error: {ex.Message}"
+                    Message = $"Lỗi server: {ex.Message}"
                 };
             }
         }
@@ -913,7 +1005,7 @@ namespace ParkingSystem.Server.Hubs
                     return new CheckOutResponse
                     {
                         Success = false,
-                        Message = "Registration not found"
+                        Message = "Không tìm thấy thông tin đăng ký"
                     };
                 }
 
@@ -922,7 +1014,20 @@ namespace ParkingSystem.Server.Hubs
                     return new CheckOutResponse
                     {
                         Success = false,
-                        Message = "Already checked out"
+                        Message = "Đã check out trước đó"
+                    };
+                }
+
+                // Đóng registration nguyên tử để tránh check-out trùng
+                var closed = await _context.ParkingRegistrations
+                    .Where(r => r.RegistrationId == request.RegistrationId && r.Status != "CheckedOut")
+                    .ExecuteUpdateAsync(r => r.SetProperty(x => x.Status, "CheckedOut"));
+                if (closed == 0)
+                {
+                    return new CheckOutResponse
+                    {
+                        Success = false,
+                        Message = "Đã check out trước đó"
                     };
                 }
 
@@ -937,14 +1042,16 @@ namespace ParkingSystem.Server.Hubs
                     registration.Slot.Status = "Available";
                 }
 
-                // 4. Tạo payment nếu có
-                if (request.PaymentAmount.HasValue && request.PaymentAmount.Value > 0)
+                // 4. Tạo payment theo số tiền server tự tính
+                await _context.Entry(registration).Reference(r => r.Vehicle).LoadAsync();
+                var (_, fee) = await ComputeFeeAsync(registration, registration.CheckOutTime.Value);
+                if (fee > 0)
                 {
                     var payment = new Payment
                     {
                         PaymentId = Guid.NewGuid(),
                         RegistrationId = registration.RegistrationId,
-                        Amount = request.PaymentAmount.Value,
+                        Amount = fee,
                         PaymentMethod = request.PaymentMethod ?? "Cash",
                         PaymentDate = DateTime.Now
                     };
@@ -961,9 +1068,9 @@ namespace ParkingSystem.Server.Hubs
                 var response = new CheckOutResponse
                 {
                     Success = true,
-                    Message = "Check out completed",
+                    Message = "Check out thành công",
                     CheckOutTime = registration.CheckOutTime,
-                    TotalAmount = request.PaymentAmount,
+                    TotalAmount = fee,
                     Duration = duration
                 };
 
@@ -979,7 +1086,7 @@ namespace ParkingSystem.Server.Hubs
                 return new CheckOutResponse
                 {
                     Success = false,
-                    Message = $"Server error: {ex.Message}"
+                    Message = $"Lỗi server: {ex.Message}"
                 };
             }
         }
@@ -993,8 +1100,8 @@ namespace ParkingSystem.Server.Hubs
         {
             try
             {
-                _logger.LogInformation($"Customer {customerId} is fetching slots by area...");
-
+                _logger.LogInformation($"Customer {customerId} đang lấy slots theo khu vực...");
+                
                 var allSlots = await _context.ParkingSlots
                     .Include(s => s.ParkingRegistrations
                         .Where(r => r.Status == "Active" || r.Status == "CheckedIn"))
@@ -1008,7 +1115,7 @@ namespace ParkingSystem.Server.Hubs
                     .GroupBy(s => s.SlotCode.Length > 0 ? s.SlotCode[0].ToString().ToUpper() : "Unknown")
                     .Select(g => new CustomerParkingAreaDto
                     {
-                        AreaName = $"Zone {g.Key}",
+                        AreaName = $"Khu {g.Key}",
                         TotalSlots = g.Count(),
                         AvailableSlots = g.Count(s => s.Status == "Available"),
                         OccupiedSlots = g.Count(s => s.Status == "InUse" || s.Status == "Occupied"),
@@ -1041,12 +1148,12 @@ namespace ParkingSystem.Server.Hubs
                     .OrderBy(a => a.AreaName)
                     .ToList();
 
-                _logger.LogInformation($"Returned {groupedSlots.Count} areas for customer (privacy protected)");
+                _logger.LogInformation($"Đã trả về {groupedSlots.Count} khu vực cho Customer (privacy protected)");
                 return groupedSlots;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error getting slots for customer");
+                _logger.LogError(ex, "Lỗi khi lấy slots cho Customer");
                 throw new HubException($"Error getting slots: {ex.Message}");
             }
             }

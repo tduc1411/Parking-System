@@ -78,7 +78,7 @@ public class NotificationBackgroundService : BackgroundService
             .Include(pr => pr.Vehicle)
                 .ThenInclude(v => v.Customer)
             .Include(pr => pr.Slot)
-            .Where(pr => pr.Status == "InUse" 
+            .Where(pr => pr.Status == "Active" 
                       && pr.CheckOutTime == null
                       && pr.CheckInTime.AddDays(1) <= nearExpiry
                       && pr.CheckInTime.AddDays(1) >= now)

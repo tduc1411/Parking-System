@@ -24,11 +24,15 @@ namespace ParkingSystem.Client.Services
         public event Func<string?, Task>? Reconnected;
         public event Func<Exception?, Task>? Closed;
 
-        public SignalRConnectionService()
+        public SignalRConnectionService(AuthTokenStore tokenStore)
         {
             // Configure connection
             _connection = new HubConnectionBuilder()
-                .WithUrl("https://localhost:7143/parkinghub") // Thay bằng URL server của bạn
+                .WithUrl("https://localhost:7143/parkinghub", options => // Thay bằng URL server của bạn
+                {
+                    // Gửi JWT (nếu đã đăng nhập) cho mỗi lần kết nối/reconnect
+                    options.AccessTokenProvider = () => Task.FromResult(tokenStore.Token);
+                })
                 .WithAutomaticReconnect() // Tự động reconnect khi mất kết nối
                 .Build();
 

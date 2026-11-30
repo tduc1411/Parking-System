@@ -36,12 +36,18 @@ namespace ParkingSystem.Server.Hubs
         {
             try
             {
+                if (!ValidReportStatuses.Contains(status))
+                    throw new HubException("Trạng thái khiếu nại không hợp lệ");
+
                 var report = await _context.CustomerReports.FindAsync(reportId);
                 if (report == null)
                     return false;
 
+                if (report.Status == "Resolved" || report.Status == "Rejected")
+                    throw new HubException("Khiếu nại đã đóng, không thể đổi trạng thái");
+
                 // Validate status change
-                if (status == "Resolved" && string.IsNullOrEmpty(resolutionNote))
+                if (status == "Resolved" && string.IsNullOrWhiteSpace(resolutionNote))
                 {
                     throw new HubException("Resolution note is required when resolving a report");
                 }

@@ -6,19 +6,19 @@
 @inject IJSRuntime JSRuntime
 @implements IAsyncDisposable
 
-<PageTitle>Customer Management</PageTitle>
+<PageTitle>Quản Lý Khách Hàng</PageTitle>
 
 <div class="container-fluid customer-page">
     <div class="row mb-4 align-items-center">
         <div class="col">
             <h3 class="page-title">
-                <i class="bi bi-people-fill"></i> Customer List
+                <i class="bi bi-people-fill"></i> Danh Sách Khách Hàng
             </h3>
-            <p class="text-muted mb-0">Manage system customer information</p>
+            <p class="text-muted mb-0">Quản lý thông tin khách hàng của hệ thống</p>
         </div>
         <div class="col-auto">
             <button class="btn btn-primary btn-lg" @onclick="ShowAddCustomerModal">
-                <i class="bi bi-plus-circle me-2"></i> Add Customer
+                <i class="bi bi-plus-circle me-2"></i> Thêm Khách Hàng
             </button>
         </div>
     </div>
@@ -50,7 +50,7 @@
                         </span>
                         <input type="text"
                                class="form-control"
-                               placeholder="Search by name, phone, or email..."
+                               placeholder="Tìm kiếm theo tên, SĐT, email..."
                                @bind="searchKeyword"
                                @bind:event="oninput"
                                @onkeyup="OnSearch" />
@@ -63,7 +63,7 @@
                     </div>
                 </div>
                 <div class="col-md-6 text-end">
-                    <span class="badge bg-info">Total: @customers.Count customer(s)</span>
+                    <span class="badge bg-info">Tổng số: @customers.Count khách hàng</span>
                 </div>
             </div>
 
@@ -71,9 +71,9 @@
             {
                 <div class="text-center py-5">
                     <div class="spinner-border text-primary" role="status">
-                        <span class="visually-hidden">Loading...</span>
+                        <span class="visually-hidden">Đang tải...</span>
                     </div>
-                    <p class="mt-2">Loading data...</p>
+                    <p class="mt-2">Đang tải dữ liệu...</p>
                 </div>
             }
             else if (customers.Count == 0)
@@ -83,11 +83,11 @@
                     <p class="text-muted mt-3">
                         @if (string.IsNullOrEmpty(searchKeyword))
                         {
-                            <text>No customers found</text>
+                            <text>Chưa có khách hàng nào</text>
                         }
                         else
                         {
-                            <text>No matching customers found</text>
+                            <text>Không tìm thấy khách hàng nào phù hợp</text>
                         }
                     </p>
                 </div>
@@ -98,11 +98,11 @@
                     <table class="table table-hover">
                         <thead class="table-light">
                             <tr>
-                                <th>Full Name</th>
-                                <th>Phone Number</th>
+                                <th>Tên Khách Hàng</th>
+                                <th>Số Điện Thoại</th>
                                 <th>Email</th>
-                                <th>Vehicles</th>
-                                <th style="width: 200px;">Actions</th>
+                                <th>Số Xe</th>
+                                <th style="width: 200px;">Thao Tác</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -123,29 +123,29 @@
                                         }
                                         else
                                         {
-                                            <span class="text-muted">Not provided</span>
+                                            <span class="text-muted">Chưa có</span>
                                         }
                                     </td>
                                     <td>
                                         <span class="badge bg-secondary">
-                                            @customer.Vehicles.Count vehicle(s)
+                                            @customer.Vehicles.Count xe
                                         </span>
                                     </td>
                                     <td>
                                         <div class="btn-group btn-group-sm" role="group">
                                             <button class="btn btn-outline-info"
                                                     @onclick="() => ViewCustomerDetails(customer.CustomerId)"
-                                                    title="Details">
+                                                    title="Chi tiết">
                                                 <i class="bi bi-eye"></i>
                                             </button>
                                             <button class="btn btn-outline-warning"
                                                     @onclick="() => EditCustomer(customer)"
-                                                    title="Edit">
+                                                    title="Sửa">
                                                 <i class="bi bi-pencil"></i>
                                             </button>
                                             <button class="btn btn-outline-danger"
                                                     @onclick="() => ConfirmDeleteCustomer(customer)"
-                                                    title="@(customer.HasActiveVehicle ? "Cannot delete customer with active vehicle" : "Delete")" 
+                                                    title="@(customer.HasActiveVehicle ? "Không thể xóa khách hàng đang đỗ xe" : "Xóa")" 
                                                     disabled="@customer.HasActiveVehicle">                                         
                                                     <i class="bi bi-trash"></i>
                                             </button>
@@ -171,11 +171,11 @@
                     <h5 class="modal-title">
                         @if (isEditMode)
                         {
-                            <text><i class="bi bi-pencil-square"></i> Update Customer</text>
+                            <text><i class="bi bi-pencil-square"></i> Cập Nhật Khách Hàng</text>
                         }
                         else
                         {
-                            <text><i class="bi bi-person-plus-fill"></i> Add New Customer</text>
+                            <text><i class="bi bi-person-plus-fill"></i> Thêm Khách Hàng Mới</text>
                         }
                     </h5>
                     <button type="button" class="btn-close" @onclick="CloseCustomerModal"></button>
@@ -187,13 +187,13 @@
                         <ValidationSummary />
 
                         <div class="mb-3">
-                            <label class="form-label">Full Name <span class="text-danger">*</span></label>
+                            <label class="form-label">Họ và Tên <span class="text-danger">*</span></label>
                             <InputText @bind-Value="currentCustomer.FullName" class="form-control" />
                             <ValidationMessage For="@(() => currentCustomer.FullName)" />
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label">Phone Number <span class="text-danger">*</span></label>
+                            <label class="form-label">Số Điện Thoại <span class="text-danger">*</span></label>
                             <InputText @bind-Value="currentCustomer.Phone" class="form-control" />
                             <ValidationMessage For="@(() => currentCustomer.Phone)" />
                         </div>
@@ -207,7 +207,7 @@
                         @if (!isEditMode)
                         {
                             <div class="mb-3">
-                                <label class="form-label">Password <span class="text-danger">*</span></label>
+                                <label class="form-label">Mật Khẩu <span class="text-danger">*</span></label>
                                 <InputText @bind-Value="currentCustomer.PasswordHash"
                                            class="form-control"
                                            type="password" />
@@ -217,14 +217,14 @@
 
                         <div class="modal-footer">
                             <button type="button" class="btn btn-secondary" @onclick="CloseCustomerModal">
-                                Cancel
+                                Hủy
                             </button>
                             <button type="submit" class="btn btn-primary" disabled="@isSaving">
                                 @if (isSaving)
                                 {
                                     <span class="spinner-border spinner-border-sm me-2"></span>
                                 }
-                                @(isEditMode ? "Update" : "Add New")
+                                @(isEditMode ? "Cập Nhật" : "Thêm Mới")
                             </button>
                         </div>
                     </EditForm>
@@ -263,7 +263,7 @@
         }
         catch (Exception ex)
         {
-            errorMessage = $"Initialization error: {ex.Message}";
+            errorMessage = $"Lỗi khởi tạo: {ex.Message}";
         }
         finally
         {
@@ -281,7 +281,7 @@
         }
         catch (Exception ex)
         {
-            errorMessage = $"Failed to load customer list: {ex.Message}";
+            errorMessage = $"Không thể tải danh sách: {ex.Message}";
         }
         finally
         {
@@ -305,7 +305,7 @@
         }
         catch (Exception ex)
         {
-            errorMessage = $"Search error: {ex.Message}";
+            errorMessage = $"Lỗi tìm kiếm: {ex.Message}";
         }
     }
 
@@ -370,7 +370,7 @@
             // Ensure client-side validation (safety-net)
             if (customerEditContext != null && !customerEditContext.Validate())
             {
-                errorMessage = "Please check customer information.";
+                errorMessage = "Vui lòng kiểm tra lại thông tin khách hàng.";
                 return;
             }
             currentCustomer.Phone = NormalizePhone(currentCustomer.Phone);
@@ -378,19 +378,19 @@
             if (isEditMode)
             {
                 await CustomerService.UpdateCustomerAsync(currentCustomer);
-                successMessage = "Customer updated successfully!";
+                successMessage = "Cập nhật khách hàng thành công!";
             }
             else
             {
                 await CustomerService.AddCustomerAsync(currentCustomer);
-                successMessage = "New customer added successfully!";
+                successMessage = "Thêm khách hàng mới thành công!";
             }
 
             CloseCustomerModal();
         }
         catch (Exception ex)
         {
-            errorMessage = $"Error: {ex.Message}";
+            errorMessage = $"Lỗi: {ex.Message}";
         }
         finally
         {
@@ -401,18 +401,18 @@
     private async Task ConfirmDeleteCustomer(Customer customer)
     {
         var confirmed = await JSRuntime.InvokeAsync<bool>("confirm",
-            $"Are you sure you want to delete customer '{customer.FullName}'?\n\nThis operation cannot be undone!");
+            $"Bạn có chắc muốn xóa khách hàng '{customer.FullName}'?\n\nThao tác này không thể hoàn tác!");
 
         if (confirmed)
         {
             try
             {
                 await CustomerService.DeleteCustomerAsync(customer.CustomerId);
-                successMessage = $"Customer '{customer.FullName}' deleted";
+                successMessage = $"Đã xóa khách hàng '{customer.FullName}'";
             }
             catch (Exception ex)
             {
-                errorMessage = $"Could not delete: {ex.Message}";
+                errorMessage = $"Không thể xóa: {ex.Message}";
             }
         }
     }

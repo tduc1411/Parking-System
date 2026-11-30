@@ -59,7 +59,6 @@ namespace ParkingSystem.Server.Hubs
                 _context.CustomerReports.Add(report);
                 await _context.SaveChangesAsync();
 
-                // Load related data
                 var createdReport = await _context.CustomerReports
                     .Include(r => r.Customer)
                     .Include(r => r.Category)
@@ -145,6 +144,21 @@ namespace ParkingSystem.Server.Hubs
                 comment.CreatedDate = DateTime.Now;
                 comment.Report = null;
 
+                // Người bình luận lấy từ phiên đăng nhập, không tin dữ liệu client gửi lên
+                var role = Context.User?.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
+                if (Guid.TryParse(Context.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var commenterId))
+                {
+                    comment.UserId = commenterId;
+                }
+                if (!string.IsNullOrEmpty(role))
+                {
+                    comment.UserType = role;
+                }
+                if (role == "Customer")
+                {
+                    comment.IsInternal = false; // khách không được tạo ghi chú nội bộ
+                }
+
                 _context.ReportComments.Add(comment);
 
                 var report = await _context.CustomerReports.FindAsync(comment.ReportId);
@@ -173,9 +187,18 @@ namespace ParkingSystem.Server.Hubs
         {
             try
             {
+                if (!ValidReportStatuses.Contains(status))
+                    throw new HubException("Trạng thái khiếu nại không hợp lệ");
+
                 var report = await _context.CustomerReports.FindAsync(reportId);
                 if (report == null)
                     return false;
+
+                if (report.Status == "Resolved" || report.Status == "Rejected")
+                    throw new HubException("Khiếu nại đã đóng, không thể đổi trạng thái");
+
+                if (status == "Resolved" && string.IsNullOrWhiteSpace(resolutionNote))
+                    throw new HubException("Resolution note is required when resolving a report");
 
                 report.Status = status;
                 report.UpdatedDate = DateTime.Now;

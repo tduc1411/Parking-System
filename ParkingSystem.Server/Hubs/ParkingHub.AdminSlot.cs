@@ -40,6 +40,7 @@ namespace ParkingSystem.Server.Hubs
                         AvailableSlots = g.Count(s => s.Status == "Available"),
                         InUseSlots = g.Count(s => s.Status == "InUse"),
                         MaintenanceSlots = g.Count(s => s.Status == "Maintenance"),
+                        ReservedSlots = g.Count(s => s.Status == "Reserved"),
                         Slots = g.Select(s =>
                         {
                             var currentReg = s.ParkingRegistrations
@@ -136,9 +137,20 @@ namespace ParkingSystem.Server.Hubs
                     return new SlotOperationResponse
                     {
                         Success = false,
-                        Message = "Please enter slot code"
+                        Message = "Vui lòng nhập mã slot"
                     };
                 }
+
+                if (!ValidSlotStatuses.Contains(request.Status))
+                {
+                    return new SlotOperationResponse
+                    {
+                        Success = false,
+                        Message = "Trạng thái slot không hợp lệ"
+                    };
+                }
+
+                request.SlotCode = request.SlotCode.Trim().ToUpper();
 
                 // Check trùng SlotCode
                 var exists = await _context.ParkingSlots.AnyAsync(s => s.SlotCode == request.SlotCode);
@@ -147,7 +159,7 @@ namespace ParkingSystem.Server.Hubs
                     return new SlotOperationResponse
                     {
                         Success = false,
-                        Message = $"Slot code '{request.SlotCode}' already exists"
+                        Message = $"Mã slot '{request.SlotCode}' đã tồn tại"
                     };
                 }
 
@@ -178,7 +190,7 @@ namespace ParkingSystem.Server.Hubs
                 return new SlotOperationResponse
                 {
                     Success = true,
-                    Message = "Add slot successfully",
+                    Message = "Thêm slot thành công",
                     Slot = slotDto
                 };
             }
@@ -188,7 +200,7 @@ namespace ParkingSystem.Server.Hubs
                 return new SlotOperationResponse
                 {
                     Success = false,
-                    Message = $"Server error: {ex.Message}"
+                    Message = $"Lỗi server: {ex.Message}"
                 };
             }
         }
@@ -208,7 +220,7 @@ namespace ParkingSystem.Server.Hubs
                     return new SlotOperationResponse
                     {
                         Success = false,
-                        Message = "Please enter prefix (e.g. A, B, VIP)"
+                        Message = "Vui lòng nhập prefix (VD: A, B, VIP)"
                     };
                 }
 
@@ -217,7 +229,7 @@ namespace ParkingSystem.Server.Hubs
                     return new SlotOperationResponse
                     {
                         Success = false,
-                        Message = "Start number must be less than end number"
+                        Message = "Số bắt đầu phải nhỏ hơn số kết thúc"
                     };
                 }
 
@@ -226,7 +238,16 @@ namespace ParkingSystem.Server.Hubs
                     return new SlotOperationResponse
                     {
                         Success = false,
-                        Message = "Only up to 100 slots can be created at once"
+                        Message = "Chỉ được tạo tối đa 100 slots một lúc"
+                    };
+                }
+
+                if (!ValidSlotStatuses.Contains(request.Status))
+                {
+                    return new SlotOperationResponse
+                    {
+                        Success = false,
+                        Message = "Trạng thái slot không hợp lệ"
                     };
                 }
 
@@ -242,7 +263,7 @@ namespace ParkingSystem.Server.Hubs
                     var exists = await _context.ParkingSlots.AnyAsync(s => s.SlotCode == slotCode);
                     if (exists)
                     {
-                        errors.Add($"{slotCode} already exists");
+                        errors.Add($"{slotCode} đã tồn tại");
                         continue;
                     }
 
@@ -271,10 +292,10 @@ namespace ParkingSystem.Server.Hubs
                 // Broadcast to all clients
                 await Clients.All.SendAsync("OnSlotsBulkCreated", createdSlots);
 
-                var message = $"Created {createdSlots.Count} slots successfully";
+                var message = $"Đã tạo {createdSlots.Count} slots thành công";
                 if (errors.Count > 0)
                 {
-                    message += $". {errors.Count} slots duplicated: {string.Join(", ", errors.Take(5))}";
+                    message += $". {errors.Count} slots bị trùng: {string.Join(", ", errors.Take(5))}";
                 }
 
                 return new SlotOperationResponse
@@ -290,7 +311,7 @@ namespace ParkingSystem.Server.Hubs
                 return new SlotOperationResponse
                 {
                     Success = false,
-                    Message = $"Server error: {ex.Message}"
+                    Message = $"Lỗi server: {ex.Message}"
                 };
             }
         }
@@ -310,7 +331,7 @@ namespace ParkingSystem.Server.Hubs
                     return new SlotOperationResponse
                     {
                         Success = false,
-                        Message = "Slot not found"
+                        Message = "Không tìm thấy slot"
                     };
                 }
 
@@ -320,7 +341,28 @@ namespace ParkingSystem.Server.Hubs
                     return new SlotOperationResponse
                     {
                         Success = false,
-                        Message = "Please enter slot code"
+                        Message = "Vui lòng nhập mã slot"
+                    };
+                }
+
+                if (!ValidSlotStatuses.Contains(request.Status))
+                {
+                    return new SlotOperationResponse
+                    {
+                        Success = false,
+                        Message = "Trạng thái slot không hợp lệ"
+                    };
+                }
+
+                request.SlotCode = request.SlotCode.Trim().ToUpper();
+
+                // Slot đang có xe thì không được đổi sang trạng thái khác InUse
+                if (request.Status != "InUse" && await SlotHasActiveRegistrationAsync(slot.SlotId))
+                {
+                    return new SlotOperationResponse
+                    {
+                        Success = false,
+                        Message = "Slot đang có xe, vui lòng check-out trước khi đổi trạng thái"
                     };
                 }
 
@@ -335,7 +377,7 @@ namespace ParkingSystem.Server.Hubs
                         return new SlotOperationResponse
                         {
                             Success = false,
-                            Message = $"Slot code '{request.SlotCode}' already exists"
+                            Message = $"Mã slot '{request.SlotCode}' đã tồn tại"
                         };
                     }
                 }
@@ -363,7 +405,7 @@ namespace ParkingSystem.Server.Hubs
                 return new SlotOperationResponse
                 {
                     Success = true,
-                    Message = "Update slot successfully",
+                    Message = "Cập nhật slot thành công",
                     Slot = slotDto
                 };
             }
@@ -373,7 +415,7 @@ namespace ParkingSystem.Server.Hubs
                 return new SlotOperationResponse
                 {
                     Success = false,
-                    Message = $"Server error: {ex.Message}"
+                    Message = $"Lỗi server: {ex.Message}"
                 };
             }
         }
@@ -397,7 +439,7 @@ namespace ParkingSystem.Server.Hubs
                     return new DeleteSlotResponse
                     {
                         Success = false,
-                        Message = "Slot not found"
+                        Message = "Không tìm thấy slot"
                     };
                 }
 
@@ -413,8 +455,8 @@ namespace ParkingSystem.Server.Hubs
                     return new DeleteSlotResponse
                     {
                         Success = false,
-                        Message = $"Cannot delete slot {slot.SlotCode}. Slot has a registered vehicle (Registration ID: {activeReg.RegistrationId.ToString().Substring(0, 8)}...)",
-                        Errors = new List<string> { "Please check-out the vehicle before deleting the slot" }
+                        Message = $"Không thể xóa slot {slot.SlotCode}. Slot đang có xe đăng ký (Registration ID: {activeReg.RegistrationId.ToString().Substring(0, 8)}...)",
+                        Errors = new List<string> { "Vui lòng check-out xe trước khi xóa slot" }
                     };
                 }
 
@@ -430,7 +472,7 @@ namespace ParkingSystem.Server.Hubs
                 return new DeleteSlotResponse
                 {
                     Success = true,
-                    Message = $"Deleted slot {slot.SlotCode}",
+                    Message = $"Đã xóa slot {slot.SlotCode}",
                     DeletedCount = 1,
                     FailedCount = 0
                 };
@@ -441,7 +483,7 @@ namespace ParkingSystem.Server.Hubs
                 return new DeleteSlotResponse
                 {
                     Success = false,
-                    Message = $"Server error: {ex.Message}"
+                    Message = $"Lỗi server: {ex.Message}"
                 };
             }
         }
@@ -466,7 +508,7 @@ namespace ParkingSystem.Server.Hubs
                     return new DeleteSlotResponse
                     {
                         Success = false,
-                        Message = "Slots not found"
+                        Message = "Không tìm thấy slots để xóa"
                     };
                 }
 
@@ -482,7 +524,7 @@ namespace ParkingSystem.Server.Hubs
 
                     if (hasActiveRegistration && !request.ForceDelete)
                     {
-                        errors.Add($"{slot.SlotCode}: Has a registered vehicle");
+                        errors.Add($"{slot.SlotCode}: Đang có xe đăng ký");
                         failedCount++;
                         continue;
                     }
@@ -501,7 +543,7 @@ namespace ParkingSystem.Server.Hubs
                 var message = $"Đã xóa {deletedCount} slots";
                 if (failedCount > 0)
                 {
-                    message += $". {failedCount} slots cannot be deleted (has a registered vehicle)";
+                    message += $". {failedCount} slots không thể xóa (đang có xe đăng ký)";
                 }
 
                 return new DeleteSlotResponse
@@ -519,7 +561,7 @@ namespace ParkingSystem.Server.Hubs
                 return new DeleteSlotResponse
                 {
                     Success = false,
-                    Message = $"Server error: {ex.Message}"
+                    Message = $"Lỗi server: {ex.Message}"
                 };
             }
         }

@@ -9,6 +9,16 @@ namespace ParkingSystem.Server.Hubs
         // Đăng ký Customer
         public async Task<AuthResult> RegisterCustomer(RegisterRequest request)
         {
+            var result = await RegisterCustomerCore(request);
+            if (result.Success && result.UserInfo != null)
+            {
+                result.Token = _tokens.CreateToken(result.UserInfo);
+            }
+            return result;
+        }
+
+        private async Task<AuthResult> RegisterCustomerCore(RegisterRequest request)
+        {
             try
             {
 
@@ -21,7 +31,7 @@ namespace ParkingSystem.Server.Hubs
                     return new AuthResult
                     {
                         Success = false,
-                        Message = "Phone number already exists!"
+                        Message = "Số điện thoại đã tồn tại!"
                     };
                 }
 
@@ -41,7 +51,7 @@ namespace ParkingSystem.Server.Hubs
                 return new AuthResult
                 {
                     Success = true,
-                    Message = "Registration successful!",
+                    Message = "Đăng ký thành công!",
                     UserInfo = new UserInfo
                     {
                         UserId = customer.CustomerId,
@@ -55,18 +65,39 @@ namespace ParkingSystem.Server.Hubs
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error registering customer");
-                return new AuthResult { Success = false, Message = "System error!" };
+                return new AuthResult { Success = false, Message = "Lỗi hệ thống!" };
             }
         }
 
-        // Login
+        // Đăng nhập
         public async Task<AuthResult> Login(LoginRequest request)
+        {
+            var result = await LoginCore(request);
+            if (result.Success && result.UserInfo != null)
+            {
+                result.Token = _tokens.CreateToken(result.UserInfo);
+            }
+            return result;
+        }
+
+        private bool IsAdminLogin(LoginRequest request)
+        {
+            var adminUser = _configuration["Admin:Username"];
+            var adminHash = _configuration["Admin:PasswordHash"];
+            if (string.IsNullOrWhiteSpace(adminUser) || string.IsNullOrWhiteSpace(adminHash))
+                return false;
+
+            return request.UsernameOrEmail == adminUser
+                   && !string.IsNullOrEmpty(request.Password)
+                   && BCrypt.Net.BCrypt.Verify(request.Password, adminHash);
+        }
+
+        private async Task<AuthResult> LoginCore(LoginRequest request)
         {
             try
             {
 
-            if (request.UsernameOrEmail == "admin" &&
-                request.Password == "admin123")
+            if (IsAdminLogin(request))
             {
                 return new AuthResult
                 {
@@ -93,14 +124,14 @@ namespace ParkingSystem.Server.Hubs
                             return new AuthResult
                             {
                                 Success = false,
-                                Message = "Invalid username or password!"
+                                Message = "Tên đăng nhập hoặc mật khẩu không đúng!"
                             };
                         }
 
                         return new AuthResult
                         {
                             Success = true,
-                            Message = "Login successful!",
+                            Message = "Đăng nhập thành công!",
                             UserInfo = new UserInfo
                             {
                                 UserId = staff.StaffId,
@@ -113,22 +144,23 @@ namespace ParkingSystem.Server.Hubs
                     {
                         // Login Customer
                         var customer = await _context.Customers
-                            .FirstOrDefaultAsync(c => c.Email == request.UsernameOrEmail ||
-                                                      c.Phone == request.UsernameOrEmail);
+                            .FirstOrDefaultAsync(c => !c.IsDeleted &&
+                                                      (c.Email == request.UsernameOrEmail ||
+                                                       c.Phone == request.UsernameOrEmail));
 
                         if (customer == null || !BCrypt.Net.BCrypt.Verify(request.Password, customer.PasswordHash))
                         {
                             return new AuthResult
                             {
                                 Success = false,
-                                Message = "Incorrect email/phone or password!"
+                                Message = "Email/SĐT hoặc mật khẩu không đúng!"
                             };
                         }
 
                         return new AuthResult
                         {
                             Success = true,
-                            Message = "Login successful!",
+                            Message = "Đăng nhập thành công!",
                             UserInfo = new UserInfo
                             {
                                 UserId = customer.CustomerId,
@@ -145,7 +177,7 @@ namespace ParkingSystem.Server.Hubs
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error during login");
-                return new AuthResult { Success = false, Message = "System error!" };
+                return new AuthResult { Success = false, Message = "Lỗi hệ thống!" };
             }
         }
 
@@ -213,7 +245,6 @@ namespace ParkingSystem.Server.Hubs
             return existing;
         }
 
-
         // ============ DELETE CUSTOMER ============
         public async Task DeleteCustomer(Guid customerId)
         {
@@ -238,7 +269,6 @@ namespace ParkingSystem.Server.Hubs
             await Clients.All.SendAsync("CustomerDeleted", customerId);
         }
 
-
         // ============ SEARCH ============
         public async Task<List<Customer>> SearchCustomers(string keyword)
         {
@@ -252,7 +282,6 @@ namespace ParkingSystem.Server.Hubs
                 .Include(c => c.Vehicles)
                 .ToListAsync();
         }
-
 
         public async Task<Customer?> GetCustomerWithFullDetails(Guid customerId)
         {
@@ -278,7 +307,6 @@ namespace ParkingSystem.Server.Hubs
                 throw new HubException("Không thể lấy thông tin chi tiết khách hàng");
             }
         }
-
         // Lấy tất cả xe của customer
         public async Task<List<ParkingSystem.Server.Models.Vehicle>> GetMyVehicles(Guid customerId)
         {
@@ -298,25 +326,6 @@ namespace ParkingSystem.Server.Hubs
                 throw new HubException("Không thể lấy danh sách xe");
             }
         }
-
-        public async Task<List<string>> GetActiveVehicleTypes()
-        {
-            try
-            {
-                return await _context.ParkingPrices
-                    .Where(p => p.IsActive)
-                    .OrderBy(p => p.VehicleType)
-                    .Select(p => p.VehicleType)
-                    .Distinct()
-                    .ToListAsync();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error getting active vehicle types");
-                throw new HubException("Error getting active vehicle types");
-            }
-        }
-
 
         // Thêm xe mới
         public async Task<ParkingSystem.Server.Models.Vehicle> AddVehicle(Guid customerId, string plateNumber, string vehicleType)
@@ -413,7 +422,7 @@ namespace ParkingSystem.Server.Hubs
 
                 // Kiểm tra xe có đang đỗ không
                 var hasActiveParking = vehicle.ParkingRegistrations
-                    .Any(pr => pr.Status == "InUse" && pr.CheckOutTime == null);
+                    .Any(pr => pr.Status == "Active" && pr.CheckOutTime == null);
 
                 if (hasActiveParking)
                 {

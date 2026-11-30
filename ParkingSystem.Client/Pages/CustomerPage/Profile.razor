@@ -8,10 +8,12 @@
 @inject SimpleAuthStateProvider SimpleAuthProvider
 @inject NavigationManager Navigation
 
-<PageTitle>Profile</PageTitle>
+
+
+<PageTitle>Hồ sơ cá nhân</PageTitle>
 
 <div class="container mt-4">
-    <h3><i class="bi bi-person-circle"></i> Profile</h3>
+    <h3><i class="bi bi-person-circle"></i> Hồ sơ cá nhân</h3>
 
     @if (!string.IsNullOrEmpty(successMessage)) 
     {
@@ -30,22 +32,22 @@
     }
 
     <div class="row">
-        <!-- Personal Information -->
+        <!-- Thông tin cá nhân -->
         <div class="col-md-6 mb-4">
             <div class="card">
                 <div class="card-header bg-primary text-white">
-                    <h5 class="mb-0"><i class="bi bi-person-fill"></i> Personal Information</h5>
+                    <h5 class="mb-0"><i class="bi bi-person-fill"></i> Thông tin cá nhân</h5>
                 </div>
                 <div class="card-body">
                     @if (currentCustomer != null)
                     {
                         <div class="mb-3">
-                            <label class="form-label fw-bold">Full Name</label>
+                            <label class="form-label fw-bold">Họ và tên</label>
                             <input type="text" class="form-control" @bind="currentCustomer.FullName" disabled="@(!isEditingProfile)" />
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold">Phone</label>
+                            <label class="form-label fw-bold">Số điện thoại</label>
                             <input type="tel" class="form-control" @bind="currentCustomer.Phone" disabled="@(!isEditingProfile)" />
                         </div>
 
@@ -57,7 +59,7 @@
                         @if (!isEditingProfile)
                         {
                             <button class="btn btn-primary" @onclick="StartEditProfile">
-                                <i class="bi bi-pencil"></i> Edit
+                                <i class="bi bi-pencil"></i> Chỉnh sửa
                             </button>
                         }
                         else
@@ -67,10 +69,10 @@
                                 {
                                     <span class="spinner-border spinner-border-sm me-2"></span>
                                 }
-                                <i class="bi bi-check-lg"></i> Save
+                                <i class="bi bi-check-lg"></i> Lưu
                             </button>
                             <button class="btn btn-secondary" @onclick="CancelEditProfile">
-                                <i class="bi bi-x-lg"></i> Cancel
+                                <i class="bi bi-x-lg"></i> Hủy
                             </button>
                         }
                     }
@@ -78,27 +80,27 @@
             </div>
         </div>
 
-        <!-- Change Password -->
+        <!-- Đổi mật khẩu -->
         <div class="col-md-6 mb-4">
             <div class="card">
                 <div class="card-header bg-warning">
-                    <h5 class="mb-0"><i class="bi bi-key-fill"></i> Change Password</h5>
+                    <h5 class="mb-0"><i class="bi bi-key-fill"></i> Đổi mật khẩu</h5>
                 </div>
                 <div class="card-body">
                     <EditForm Model="changePasswordModel" OnValidSubmit="HandleChangePassword">
                         <div class="mb-3">
-                            <label class="form-label fw-bold">Current Password</label>
+                            <label class="form-label fw-bold">Mật khẩu hiện tại</label>
                             <input type="password" class="form-control" @bind="changePasswordModel.CurrentPassword" required />
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold">New Password</label>
+                            <label class="form-label fw-bold">Mật khẩu mới</label>
                             <input type="password" class="form-control" @bind="changePasswordModel.NewPassword" required />
-                            <small class="text-muted">At least 6 characters</small>
+                            <small class="text-muted">Tối thiểu 6 ký tự</small>
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold">Confirm New Password</label>
+                            <label class="form-label fw-bold">Xác nhận mật khẩu mới</label>
                             <input type="password" class="form-control" @bind="changePasswordModel.ConfirmPassword" required />
                         </div>
 
@@ -107,7 +109,7 @@
                             {
                                 <span class="spinner-border spinner-border-sm me-2"></span>
                             }
-                            <i class="bi bi-shield-lock"></i> Change Password
+                            <i class="bi bi-shield-lock"></i> Đổi mật khẩu
                         </button>
                     </EditForm>
                 </div>
@@ -115,14 +117,14 @@
         </div>
     </div>
 
-    <!-- Statistics -->
+    <!-- Thống kê -->
     <div class="row">
         <div class="col-md-4 mb-4">
             <div class="card text-center" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
                 <div class="card-body">
                     <i class="bi bi-car-front-fill" style="font-size: 3rem;"></i>
                     <h3 class="mt-3">@vehicleCount</h3>
-                    <p class="mb-0">Registered Vehicles</p>
+                    <p class="mb-0">Xe đăng ký</p>
                 </div>
             </div>
         </div>
@@ -131,7 +133,7 @@
                 <div class="card-body">
                     <i class="bi bi-calendar-check-fill" style="font-size: 3rem;"></i>
                     <h3 class="mt-3">@totalBookings</h3>
-                    <p class="mb-0">Parking Sessions</p>
+                    <p class="mb-0">Lượt đỗ xe</p>
                 </div>
             </div>
         </div>
@@ -140,7 +142,7 @@
                 <div class="card-body">
                     <i class="bi bi-clock-history" style="font-size: 3rem;"></i>
                     <h3 class="mt-3">@DateTime.Now.ToString("dd/MM/yyyy")</h3>
-                    <p class="mb-0">Join Date</p>
+                    <p class="mb-0">Ngày tham gia</p>
                 </div>
             </div>
         </div>
@@ -178,7 +180,7 @@
         }
         catch (Exception ex)
         {
-            errorMessage = $"Error: {ex.Message}";
+            errorMessage = $"Lỗi: {ex.Message}";
         }
     }
 
@@ -186,7 +188,7 @@
     {
         try
         {
-            // Get info from AuthenticationState instead of calling API
+            // Lấy thông tin từ AuthenticationState thay vì gọi API
             var authState = await AuthStateProvider.GetAuthenticationStateAsync();
             var userInfo = await SimpleAuthProvider.GetCurrentUser();
         
@@ -198,7 +200,7 @@
                     FullName = userInfo.FullName,
                     Phone = userInfo.Phone ?? "",
                     Email = userInfo.Email ?? "",
-                    PasswordHash = "" // not needed for display
+                    PasswordHash = "" // Không cần hiển thị
                 };
             
                 originalCustomer = new Customer
@@ -213,7 +215,7 @@
         }
         catch (Exception ex)
         {
-            errorMessage = $"Could not load profile: {ex.Message}";
+            errorMessage = $"Không thể tải thông tin: {ex.Message}";
         }
     }
 
@@ -258,7 +260,7 @@
             {
                 await CustomerService.UpdateCustomerAsync(currentCustomer);
                 
-                // Update auth state with new name
+                // Update auth state với tên mới
                 var userInfo = new UserInfo
                 {
                     UserId = currentCustomer.CustomerId,
@@ -278,13 +280,13 @@
                     PasswordHash = currentCustomer.PasswordHash
                 };
 
-                successMessage = "Profile updated successfully!";
+                successMessage = "Cập nhật thông tin thành công!";
                 isEditingProfile = false;
             }
         }
         catch (Exception ex)
         {
-            errorMessage = $"Error: {ex.Message}";
+            errorMessage = $"Lỗi: {ex.Message}";
         }
         finally
         {
@@ -301,24 +303,24 @@
 
             if (changePasswordModel.NewPassword != changePasswordModel.ConfirmPassword)
             {
-                errorMessage = "Password confirmation does not match!";
+                errorMessage = "Mật khẩu xác nhận không khớp!";
                 return;
             }
 
             if (changePasswordModel.NewPassword.Length < 6)
             {
-                errorMessage = "New password must be at least 6 characters!";
+                errorMessage = "Mật khẩu mới phải có ít nhất 6 ký tự!";
                 return;
             }
 
             await CustomerService.ChangePassword(currentCustomerId, changePasswordModel);
 
-            successMessage = "Password changed successfully!";
+            successMessage = "Đổi mật khẩu thành công!";
             changePasswordModel = new();
         }
         catch (Exception ex)
         {
-            errorMessage = $"Error: {ex.Message}";
+            errorMessage = $"Lỗi: {ex.Message}";
         }
         finally
         {

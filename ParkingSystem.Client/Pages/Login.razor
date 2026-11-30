@@ -5,14 +5,14 @@
 @inject SimpleAuthStateProvider AuthStateProvider
 @inject NavigationManager Navigation
 
-<PageTitle>Login</PageTitle>
+<PageTitle>Đăng nhập</PageTitle>
 
 <div class="container mt-5">
     <div class="row justify-content-center">
         <div class="col-md-5">
             <div class="card shadow">
                 <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0">🔐 Login</h4>
+                    <h4 class="mb-0">🔐 Đăng nhập</h4>
                 </div>
                 <div class="card-body p-4">
                     @if (!string.IsNullOrEmpty(errorMessage))
@@ -26,30 +26,30 @@
                         <DataAnnotationsValidator />
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold">Account type:</label>
+                            <label class="form-label fw-bold">Loại tài khoản:</label>
                             <select class="form-select" @bind="UserType">
-                                <option value="customer">👤 Customer</option>
-                                <option value="staff">👔 Staff</option>
+                                <option value="customer">👤 Khách hàng</option>
+                                <option value="staff">👔 Nhân viên</option>
                             </select>
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label fw-bold">
-                                @(UserType == "staff" ? "Username" : "Email/Phone"):
+                                @(UserType == "staff" ? "Tên đăng nhập" : "Email/SĐT"):
                             </label>
                             <input type="text" class="form-control"
                                    @bind="loginRequest.UsernameOrEmail"
                                    required
-                                   placeholder="@(UserType == "staff" ? "Enter username" : "Enter email or phone number")" />
+                                   placeholder="@(UserType == "staff" ? "Nhập tên đăng nhập" : "Nhập email hoặc số điện thoại")" />
                             <ValidationMessage For="@(() => loginRequest.UsernameOrEmail)" />
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold">Password:</label>
+                            <label class="form-label fw-bold">Mật khẩu:</label>
                             <input type="password" class="form-control"
                                    @bind="loginRequest.Password"
                                    required
-                                   placeholder="Enter password" />
+                                   placeholder="Nhập mật khẩu" />
                             <ValidationMessage For="@(() => loginRequest.Password)" />
                         </div>
 
@@ -57,18 +57,18 @@
                             @if (isLoading)
                             {
                                 <span class="spinner-border spinner-border-sm me-2"></span>
-                                <span>Processing...</span>
+                                <span>Đang xử lý...</span>
                             }
                             else
                             {
-                                <span>Login</span>
+                                <span>Đăng nhập</span>
                             }
                         </button>
                     </EditForm>
 
                     <hr class="my-4" />
                     <div class="text-center">
-                        <p class="mb-0">Don't have an account? <a href="/register" class="fw-bold">Register now</a></p>
+                        <p class="mb-0">Chưa có tài khoản? <a href="/register" class="fw-bold">Đăng ký ngay</a></p>
                     </div>
                 </div>
             </div>
@@ -82,7 +82,7 @@
     private bool isLoading;
     private string userType = "customer";
 
-    // Property with setter to automatically handle changes
+    // ✅ Property với setter tự động xử lý thay đổi
     private string UserType
     {
         get => userType;
@@ -92,7 +92,7 @@
             {
                 userType = value;
                 loginRequest.IsStaff = value == "staff";
-                loginRequest.UsernameOrEmail = ""; // Clear input when switching type
+                loginRequest.UsernameOrEmail = ""; // Clear input khi đổi loại
                 errorMessage = null; // Clear error
             }
         }
@@ -109,17 +109,17 @@
 
             if (result.Success && result.UserInfo != null)
             {
-                await AuthStateProvider.MarkUserAsAuthenticated(result.UserInfo);
+                await AuthStateProvider.MarkUserAsAuthenticated(result.UserInfo, result.Token);
                 Navigation.NavigateTo("/", forceLoad: true);
             }
             else
             {
-                errorMessage = result.Message ?? "Login failed";
+                errorMessage = result.Message ?? "Đăng nhập thất bại";
             }
         }
         catch (Exception ex)
         {
-            errorMessage = $"Error: {ex.Message}";
+            errorMessage = $"Lỗi: {ex.Message}";
             Console.WriteLine($"[Login Error] {ex}");
         }
         finally

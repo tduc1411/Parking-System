@@ -5,22 +5,22 @@
 @inject IJSRuntime JSRuntime
 @implements IDisposable
 
-<PageTitle>Admin - Slot Management</PageTitle>
+<PageTitle>Quản Lý Slot - Admin</PageTitle>
 
 <div class="container-fluid">
     <div class="row mb-4">
         <div class="col">
-            <h3><i class="bi bi-grid-3x3-gap-fill"></i> Parking Slot Management</h3>
+            <h3><i class="bi bi-grid-3x3-gap-fill"></i> Quản Lý Slot Đỗ Xe</h3>
         </div>
         <div class="col-auto">
             <button class="btn btn-success" @onclick="OpenAddSlotModal">
-                <i class="bi bi-plus-circle"></i> Add Single Slot
+                <i class="bi bi-plus-circle"></i> Thêm Slot Đơn
             </button>
             <button class="btn btn-primary ms-2" @onclick="OpenBulkAddModal">
-                <i class="bi bi-plus-square-fill"></i> Bulk Add
+                <i class="bi bi-plus-square-fill"></i> Thêm Hàng Loạt
             </button>
             <button class="btn btn-outline-primary ms-2" @onclick="LoadData">
-                <i class="bi bi-arrow-clockwise"></i> Refresh
+                <i class="bi bi-arrow-clockwise"></i> Làm mới
             </button>
         </div>
     </div>
@@ -40,7 +40,7 @@
             <div class="col-md-2">
                 <div class="card bg-primary text-white shadow-sm">
                     <div class="card-body text-center">
-                        <h6 class="card-title mb-0">Total Slots</h6>
+                        <h6 class="card-title mb-0">Tổng Slots</h6>
                         <h3 class="mb-0">@statistics.TotalSlots</h3>
                     </div>
                 </div>
@@ -48,7 +48,7 @@
             <div class="col-md-2">
                 <div class="card bg-success text-white shadow-sm">
                     <div class="card-body text-center">
-                        <h6 class="card-title mb-0">Available</h6>
+                        <h6 class="card-title mb-0">Sẵn Sàng</h6>
                         <h3 class="mb-0">@statistics.AvailableSlots</h3>
                     </div>
                 </div>
@@ -56,7 +56,7 @@
             <div class="col-md-2">
                 <div class="card bg-danger text-white shadow-sm">
                     <div class="card-body text-center">
-                        <h6 class="card-title mb-0">In Use</h6>
+                        <h6 class="card-title mb-0">Đang Dùng</h6>
                         <h3 class="mb-0">@statistics.InUseSlots</h3>
                     </div>
                 </div>
@@ -64,15 +64,23 @@
             <div class="col-md-2">
                 <div class="card bg-warning text-white shadow-sm">
                     <div class="card-body text-center">
-                        <h6 class="card-title mb-0">Maintenance</h6>
+                        <h6 class="card-title mb-0">Bảo Trì</h6>
                         <h3 class="mb-0">@statistics.MaintenanceSlots</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="card bg-info text-white shadow-sm">
+                    <div class="card-body text-center">
+                        <h6 class="card-title mb-0">Đặt Trước</h6>
+                        <h3 class="mb-0">@statistics.ReservedSlots</h3>
                     </div>
                 </div>
             </div>
             <div class="col-md-2">
                 <div class="card bg-secondary text-white shadow-sm">
                     <div class="card-body text-center">
-                        <h6 class="card-title mb-0">Total Areas</h6>
+                        <h6 class="card-title mb-0">Tổng Khu</h6>
                         <h3 class="mb-0">@statistics.TotalAreas</h3>
                     </div>
                 </div>
@@ -84,16 +92,16 @@
     {
         <div class="text-center py-5">
             <div class="spinner-border text-primary" role="status"></div>
-            <p class="mt-2">Loading data...</p>
+            <p class="mt-2">Đang tải dữ liệu...</p>
         </div>
     }
     else if (areas.Count == 0)
     {
         <div class="text-center py-5">
             <i class="bi bi-inbox" style="font-size: 3rem; color: #ccc;"></i>
-            <p class="text-muted mt-3">No slots available</p>
+            <p class="text-muted mt-3">Chưa có slot nào</p>
             <button class="btn btn-primary mt-2" @onclick="OpenBulkAddModal">
-                <i class="bi bi-plus-square-fill"></i> Add First Slots
+                <i class="bi bi-plus-square-fill"></i> Thêm Slots Đầu Tiên
             </button>
         </div>
     }
@@ -125,7 +133,7 @@
                                 🟡 @area.MaintenanceSlots
                             </span>
                             <span class="badge @(expandedAreas.Contains(area.AreaPrefix) ? "bg-light text-dark" : "bg-info")">
-                                Total: @area.TotalSlots
+                                Tổng: @area.TotalSlots
                             </span>
                         </div>
                     </div>
@@ -146,6 +154,7 @@
                                     "Available" => "slot-available",
                                     "InUse" => "slot-inuse",
                                     "Maintenance" => "slot-maintenance",
+                                    "Reserved" => "slot-reserved",
                                     _ => "slot-available"
                                 };
 
@@ -154,6 +163,7 @@
                                     "Available" => "bi-p-square",
                                     "InUse" => "bi-car-front-fill",
                                     "Maintenance" => "bi-tools",
+                                    "Reserved" => "bi-bookmark-fill",
                                     _ => "bi-p-square"
                                 };
 
@@ -183,7 +193,7 @@
                                                 @onclick:stopPropagation="true"
                                                 @onclick="() => DeleteSlot(slot.SlotId)"
                                                 disabled="@(!slot.CanDelete)"
-                                                title="@(slot.CanDelete ? "Delete slot" : "Cannot delete (registered vehicle present)")">
+                                                title="@(slot.CanDelete ? "Xóa slot" : "Không thể xóa (có xe đăng ký)")">
                                             <i class="bi bi-trash"></i>
                                         </button>
                                     </div>
@@ -205,28 +215,29 @@
             <div class="modal-content">
                 <div class="modal-header bg-success text-white">
                     <h5 class="modal-title">
-                        <i class="bi bi-plus-circle"></i> Add New Slot
+                        <i class="bi bi-plus-circle"></i> Thêm Slot Mới
                     </h5>
                     <button type="button" class="btn-close btn-close-white" @onclick="CloseAddSlotModal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="mb-3">
                         <label class="form-label fw-bold">
-                            Slot Code <span class="text-danger">*</span>
+                            Mã Slot <span class="text-danger">*</span>
                         </label>
                         <input type="text" 
                                class="form-control form-control-lg" 
                                @bind="newSlotCode" 
-                               placeholder="e.g., A01, B05, VIP10..."
+                               placeholder="VD: A01, B05, VIP10..."
                                style="text-transform: uppercase;" />
-                        <small class="text-muted">Tip: Area A → A01, A02... | Area B → B01, B02...</small>
+                        <small class="text-muted">Gợi ý: Khu A → A01, A02... | Khu B → B01, B02...</small>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label fw-bold">Status</label>
+                        <label class="form-label fw-bold">Trạng Thái</label>
                         <select class="form-select" @bind="newSlotStatus">
-                            <option value="Available">🟢 Available</option>
-                            <option value="Maintenance">🟡 Maintenance</option>
+                            <option value="Available">🟢 Sẵn sàng</option>
+                            <option value="Maintenance">🟡 Bảo trì</option>
+                            <option value="Reserved">🔵 Đặt trước</option>
                         </select>
                     </div>
 
@@ -239,18 +250,18 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" @onclick="CloseAddSlotModal">
-                        <i class="bi bi-x-lg"></i> Cancel
+                        <i class="bi bi-x-lg"></i> Hủy
                     </button>
                     <button type="button" class="btn btn-success" @onclick="SubmitAddSlot" disabled="@isSubmitting">
                         @if (isSubmitting)
                         {
                             <span class="spinner-border spinner-border-sm me-2"></span>
-                            <span>Processing...</span>
+                            <span>Đang xử lý...</span>
                         }
                         else
                         {
                             <i class="bi bi-check-circle"></i>
-                            <span>Add Slot</span>
+                            <span>Thêm Slot</span>
                         }
                     </button>
                 </div>
@@ -267,50 +278,51 @@
             <div class="modal-content">
                 <div class="modal-header bg-primary text-white">
                     <h5 class="modal-title">
-                        <i class="bi bi-plus-square-fill"></i> Bulk Add Slots
+                        <i class="bi bi-plus-square-fill"></i> Thêm Slots Hàng Loạt
                     </h5>
                     <button type="button" class="btn-close btn-close-white" @onclick="CloseBulkAddModal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="alert alert-info">
-                        <i class="bi bi-info-circle"></i> Create multiple slots at once with the same prefix
+                        <i class="bi bi-info-circle"></i> Tạo nhiều slots cùng lúc với prefix giống nhau
                     </div>
 
                     <div class="mb-3">
                         <label class="form-label fw-bold">
-                            Prefix (Area) <span class="text-danger">*</span>
+                            Prefix (Khu) <span class="text-danger">*</span>
                         </label>
                         <input type="text" 
                                class="form-control form-control-lg" 
                                @bind="bulkPrefix" 
-                               placeholder="e.g., A, B, VIP..."
+                               placeholder="VD: A, B, VIP..."
                                style="text-transform: uppercase;" />
-                        <small class="text-muted">Enter only letters, not numbers</small>
+                        <small class="text-muted">Chỉ nhập chữ cái, không nhập số</small>
                     </div>
 
                     <div class="row">
                         <div class="col-md-6">
                             <label class="form-label fw-bold">
-                                Start Number <span class="text-danger">*</span>
+                                Từ Số <span class="text-danger">*</span>
                             </label>
                             <input type="number" class="form-control" @bind="bulkStartNumber" min="1" />
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-bold">
-                                End Number <span class="text-danger">*</span>
+                                Đến Số <span class="text-danger">*</span>
                             </label>
                             <input type="number" class="form-control" @bind="bulkEndNumber" min="1" />
                         </div>
                     </div>
                     <small class="text-muted d-block mt-2">
-                        Example: Prefix "A", Start 1 End 20 → Create A01, A02, A03... A20
+                        VD: Prefix "A", Từ 1 Đến 20 → Tạo A01, A02, A03... A20
                     </small>
 
                     <div class="mb-3 mt-3">
-                        <label class="form-label fw-bold">Status</label>
+                        <label class="form-label fw-bold">Trạng Thái</label>
                         <select class="form-select" @bind="bulkStatus">
-                            <option value="Available">🟢 Available</option>
-                            <option value="Maintenance">🟡 Maintenance</option>
+                            <option value="Available">🟢 Sẵn sàng</option>
+                            <option value="Maintenance">🟡 Bảo trì</option>
+                            <option value="Reserved">🔵 Đặt trước</option>
                         </select>
                     </div>
 
@@ -318,7 +330,7 @@
                     {
                         <div class="alert alert-warning">
                             <i class="bi bi-lightning-fill"></i> 
-                            <strong>@(bulkEndNumber - bulkStartNumber + 1)</strong> slots will be created
+                            Sẽ tạo <strong>@(bulkEndNumber - bulkStartNumber + 1)</strong> slots
                         </div>
                     }
 
@@ -331,18 +343,18 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" @onclick="CloseBulkAddModal">
-                        <i class="bi bi-x-lg"></i> Cancel
+                        <i class="bi bi-x-lg"></i> Hủy
                     </button>
                     <button type="button" class="btn btn-primary" @onclick="SubmitBulkAdd" disabled="@isSubmitting">
                         @if (isSubmitting)
                         {
                             <span class="spinner-border spinner-border-sm me-2"></span>
-                            <span>Creating...</span>
+                            <span>Đang tạo...</span>
                         }
                         else
                         {
                             <i class="bi bi-check-circle"></i>
-                            <span>Bulk Create</span>
+                            <span>Tạo Hàng Loạt</span>
                         }
                     </button>
                 </div>
@@ -359,14 +371,14 @@
             <div class="modal-content">
                 <div class="modal-header bg-warning text-white">
                     <h5 class="modal-title">
-                        <i class="bi bi-pencil-square"></i> Edit Slot
+                        <i class="bi bi-pencil-square"></i> Chỉnh Sửa Slot
                     </h5>
                     <button type="button" class="btn-close btn-close-white" @onclick="CloseEditSlotModal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="mb-3">
                         <label class="form-label fw-bold">
-                            Slot Code <span class="text-danger">*</span>
+                            Mã Slot <span class="text-danger">*</span>
                         </label>
                         <input type="text" 
                                class="form-control form-control-lg" 
@@ -375,18 +387,19 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label fw-bold">Status</label>
+                        <label class="form-label fw-bold">Trạng Thái</label>
                         <select class="form-select" @bind="editSlotStatus">
-                            <option value="Available">🟢 Available</option>
-                            <option value="InUse">🔴 In Use</option>
-                            <option value="Maintenance">🟡 Maintenance</option>
+                            <option value="Available">🟢 Sẵn sàng</option>
+                            <option value="InUse">🔴 Đang sử dụng</option>
+                            <option value="Maintenance">🟡 Bảo trì</option>
+                            <option value="Reserved">🔵 Đặt trước</option>
                         </select>
                     </div>
 
                     @if (selectedSlot.HasActiveRegistration)
                     {
                         <div class="alert alert-info">
-                            <i class="bi bi-info-circle"></i> This slot currently has a registered vehicle: <strong>@selectedSlot.VehiclePlateNumber</strong>
+                            <i class="bi bi-info-circle"></i> Slot đang có xe đăng ký: <strong>@selectedSlot.VehiclePlateNumber</strong>
                         </div>
                     }
 
@@ -399,18 +412,18 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" @onclick="CloseEditSlotModal">
-                        <i class="bi bi-x-lg"></i> Cancel
+                        <i class="bi bi-x-lg"></i> Hủy
                     </button>
                     <button type="button" class="btn btn-warning" @onclick="SubmitEditSlot" disabled="@isSubmitting">
                         @if (isSubmitting)
                         {
                             <span class="spinner-border spinner-border-sm me-2"></span>
-                            <span>Updating...</span>
+                            <span>Đang cập nhật...</span>
                         }
                         else
                         {
                             <i class="bi bi-check-circle"></i>
-                            <span>Update</span>
+                            <span>Cập Nhật</span>
                         }
                     </button>
                 </div>
@@ -425,7 +438,7 @@
         <div class="d-flex">
             <div class="toast-body">
                 <i class="bi bi-check-circle-fill me-2"></i>
-                <span id="toastMessage">Success!</span>
+                <span id="toastMessage">Thành công!</span>
             </div>
             <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
         </div>
@@ -479,6 +492,10 @@
         border-color: #F59E0B;
     }
 
+    .slot-reserved {
+        background: linear-gradient(135deg, #DBEAFE, #BFDBFE);
+        border-color: #3B82F6;
+    }
 
     .slot-header i {
         font-size: 2rem;
@@ -496,6 +513,9 @@
         color: #D97706;
     }
 
+    .slot-reserved .slot-header i {
+        color: #2563EB;
+    }
 
     .slot-code {
         font-weight: 700;
@@ -634,7 +654,7 @@
         }
         catch (Exception ex)
         {
-            errorMessage = $"Could not load data: {ex.Message}";
+            errorMessage = $"Không thể tải dữ liệu: {ex.Message}";
         }
         finally
         {
@@ -674,7 +694,7 @@
 
             if (string.IsNullOrWhiteSpace(newSlotCode))
             {
-                modalError = "Please enter slot code";
+                modalError = "Vui lòng nhập mã slot";
                 return;
             }
 
@@ -699,7 +719,7 @@
         }
         catch (Exception ex)
         {
-            modalError = $"Error: {ex.Message}";
+            modalError = $"Lỗi: {ex.Message}";
         }
         finally
         {
@@ -754,7 +774,7 @@
         }
         catch (Exception ex)
         {
-            modalError = $"Error: {ex.Message}";
+            modalError = $"Lỗi: {ex.Message}";
         }
         finally
         {
@@ -810,7 +830,7 @@
         }
         catch (Exception ex)
         {
-            modalError = $"Error: {ex.Message}";
+            modalError = $"Lỗi: {ex.Message}";
         }
         finally
         {
@@ -831,12 +851,12 @@
 
         if (!slot.CanDelete)
         {
-            await ShowToast("Cannot delete a slot with a registered vehicle!", false);
+            await ShowToast("Không thể xóa slot đang có xe đăng ký!", false);
             return;
         }
 
         var confirmed = await JSRuntime.InvokeAsync<bool>("confirm", 
-            $"Are you sure you want to delete the slot {slot.SlotCode}?");
+            $"Bạn có chắc muốn xóa slot {slot.SlotCode}?");
 
         if (!confirmed) return;
 
@@ -856,7 +876,7 @@
         }
         catch (Exception ex)
         {
-            await ShowToast($"Error: {ex.Message}", false);
+            await ShowToast($"Lỗi: {ex.Message}", false);
         }
     }
 
