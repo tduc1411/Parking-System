@@ -29,8 +29,13 @@
                 </NavLink>
             </div>
             <div class="nav-item px-3">
+                <NavLink class="nav-link" href="slots">
+                    <span class="bi bi-p-square-fill" aria-hidden="true"></span> Đặt chỗ
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
                 <NavLink class="nav-link" href="parking-history">
-                    <span class="bi bi-calendar-check-fill" aria-hidden="true"></span> Đặt chỗ của tôi
+                    <span class="bi bi-clock-history" aria-hidden="true"></span> Lịch sử đặt xe
                 </NavLink>
             </div>
             <div class="nav-item px-3">
@@ -52,7 +57,45 @@
                 </NavLink>
             </div>
             <div class="nav-item px-3">
+                <NavLink class="nav-link" href="staff/my-shifts">
+                    <span class="bi bi-calendar-check-fill" aria-hidden="true"></span> Ca trực của tôi
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
                 <NavLink class="nav-link" href="staff/reports">
+                    <span class="bi bi-graph-up" aria-hidden="true"></span> Báo cáo
+                </NavLink>
+            </div>
+        </AuthorizeView>
+
+        <AuthorizeView Roles="Admin">
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="customers">
+                    <span class="bi bi-people-fill" aria-hidden="true"></span> Khách hàng
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="admin/staff">
+                    <span class="bi bi-person-badge-fill" aria-hidden="true"></span> Quản lý Staff
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="admin/shifts">
+                    <span class="bi bi-calendar-week-fill" aria-hidden="true"></span> Quản lý ca trực
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="admin/slots">
+                    <span class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></span> Quản lý Slot
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="admin/pricing">
+                    <span class="bi bi-cash-coin" aria-hidden="true"></span> Quản lý giá
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="admin/reports">
                     <span class="bi bi-graph-up" aria-hidden="true"></span> Báo cáo
                 </NavLink>
             </div>

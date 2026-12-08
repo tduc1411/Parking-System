@@ -18,4 +18,6 @@ public partial class Staff
     public virtual ICollection<CustomerReport> CustomerReports { get; set; } = new List<CustomerReport>();
 
     public virtual ICollection<ParkingRegistration> ParkingRegistrations { get; set; } = new List<ParkingRegistration>();
+
+    public virtual ICollection<StaffShift> StaffShifts { get; set; } = new List<StaffShift>();
 }

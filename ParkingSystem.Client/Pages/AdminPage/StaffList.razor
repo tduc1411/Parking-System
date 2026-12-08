@@ -1,4 +1,5 @@
 ﻿@page "/admin/staff"
+@attribute [Authorize(Roles = "Admin")]
 @using ParkingSystem.Shared.DTOs
 @using ParkingSystem.Client.Services
 @inject IStaffManagementService StaffService
@@ -12,7 +13,10 @@
         <div class="col">
             <h3><i class="bi bi-people-fill"></i> Quản Lý Nhân Viên</h3>
         </div>
-        <div class="col-auto">
+        <div class="col-auto d-flex gap-2 flex-wrap">
+            <a href="/admin/shifts" class="btn btn-info text-white">
+                <i class="bi bi-calendar-week"></i> Lịch Phân Ca Tuần
+            </a>
             <button class="btn btn-success" @onclick="OpenCreateModal">
                 <i class="bi bi-plus-circle"></i> Thêm Nhân Viên
             </button>
@@ -94,6 +98,26 @@
     }
     else
     {
+        <!-- Shift Filter Bar -->
+        <div class="card mb-3">
+            <div class="card-body py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div class="d-flex flex-wrap gap-1 align-items-center">
+                    <span class="fw-bold me-2 small text-muted">Lọc theo ca:</span>
+                    @foreach (var filterOpt in shiftFilters)
+                    {
+                        var count = GetFilterCount(filterOpt);
+                        <button class="btn btn-sm @(selectedShiftFilter == filterOpt ? "btn-primary" : "btn-outline-secondary")"
+                                @onclick="() => selectedShiftFilter = filterOpt">
+                            @filterOpt <span class="badge bg-light text-dark ms-1">@count</span>
+                        </button>
+                    }
+                </div>
+                <small class="text-muted">
+                    Ca hiện tại: <span class="badge bg-warning text-dark">@GetCurrentShiftName()</span>
+                </small>
+            </div>
+        </div>
+
         <!-- Staff Table -->
         <div class="card">
             <div class="card-body p-0">
@@ -103,36 +127,41 @@
                             <tr>
                                 <th>Họ Tên</th>
                                 <th>Tên Đăng Nhập</th>
-                                <th>Ca Làm Việc</th>
+                                <th>Ca Mặc Định (Đổi nhanh)</th>
                                 <th>Tổng Đăng Ký</th>
                                 <th>Đang Xử Lý</th>
                                 <th class="text-end">Thao Tác</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (var staff in staffList)
+                            @foreach (var staff in FilteredStaffList)
                             {
-                                <tr>
+                                var isCurrentShift = !string.IsNullOrEmpty(staff.Shift) &&
+                                    (staff.Shift == GetCurrentShiftName() || staff.Shift == "Full-time");
+                                <tr class="@(isCurrentShift ? "table-warning bg-opacity-25" : "")">
                                     <td>
                                         <strong>
                                             <i class="bi bi-person-circle text-primary"></i>
                                             @staff.FullName
                                         </strong>
+                                        @if (isCurrentShift)
+                                        {
+                                            <span class="badge bg-success ms-1">Trong ca</span>
+                                        }
                                     </td>
                                     <td>
                                         <span class="badge bg-secondary">@staff.Username</span>
                                     </td>
-                                    <td>
-                                        @if (!string.IsNullOrEmpty(staff.Shift))
-                                        {
-                                            <span class="badge bg-info">
-                                                <i class="bi bi-clock"></i> @staff.Shift
-                                            </span>
-                                        }
-                                        else
-                                        {
-                                            <span class="text-muted">-</span>
-                                        }
+                                    <td style="min-width: 170px;">
+                                        <select class="form-select form-select-sm"
+                                                value="@(staff.Shift ?? "")"
+                                                @onchange="e => QuickChangeShift(staff, e.Value?.ToString())">
+                                            <option value="">-- Chưa phân ca --</option>
+                                            <option value="Sáng">Sáng (6h - 14h)</option>
+                                            <option value="Chiều">Chiều (14h - 22h)</option>
+                                            <option value="Tối">Tối (22h - 6h)</option>
+                                            <option value="Full-time">Full-time</option>
+                                        </select>
                                     </td>
                                     <td>
                                         <span class="badge bg-primary">@staff.TotalRegistrations</span>
@@ -321,6 +350,43 @@
 
 @code {
     private List<StaffDto> staffList = new();
+    private string selectedShiftFilter = "Tất cả";
+    private readonly string[] shiftFilters = { "Tất cả", "Sáng", "Chiều", "Tối", "Full-time", "Chưa phân ca" };
+
+    private IEnumerable<StaffDto> FilteredStaffList => selectedShiftFilter switch
+    {
+        "Tất cả" => staffList,
+        "Chưa phân ca" => staffList.Where(s => string.IsNullOrWhiteSpace(s.Shift)),
+        _ => staffList.Where(s => s.Shift == selectedShiftFilter)
+    };
+
+    private int GetFilterCount(string filter) => filter switch
+    {
+        "Tất cả" => staffList.Count,
+        "Chưa phân ca" => staffList.Count(s => string.IsNullOrWhiteSpace(s.Shift)),
+        _ => staffList.Count(s => s.Shift == filter)
+    };
+
+    private static string GetCurrentShiftName()
+    {
+        var hour = DateTime.Now.Hour;
+        if (hour >= 6 && hour < 14) return "Sáng";
+        if (hour >= 14 && hour < 22) return "Chiều";
+        return "Tối";
+    }
+
+    private async Task QuickChangeShift(StaffDto staff, string? newShift)
+    {
+        var res = await StaffService.QuickUpdateStaffDefaultShift(staff.StaffId, string.IsNullOrWhiteSpace(newShift) ? null : newShift);
+        if (res.Success && res.Staff != null)
+        {
+            staff.Shift = res.Staff.Shift;
+        }
+        else
+        {
+            errorMessage = res.Message;
+        }
+    }
     private bool isLoading = true;
     private string errorMessage = string.Empty;
 

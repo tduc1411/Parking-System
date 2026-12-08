@@ -1,79 +1,157 @@
 @page "/customers/{CustomerId:guid}"
-@using ParkingSystem.Shared.Models
+@attribute [Authorize(Roles = "Admin,Staff")]
+@using ParkingSystem.Shared.DTOs
 @using ParkingSystem.Client.Services
 @inject CustomerService CustomerService
+@inject SlotService SlotService
 @inject NavigationManager NavigationManager
 
-<PageTitle>Chi Tiết Khách Hàng</PageTitle>
+<PageTitle>Chi Tiết Đỗ Xe Khách Hàng</PageTitle>
 
 <div class="container-fluid">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item">
-                <a href="/customers">Khách Hàng</a>
-            </li>
-            <li class="breadcrumb-item active">Chi Tiết</li>
-        </ol>
-    </nav>
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="/customers">Khách Hàng</a></li>
+                <li class="breadcrumb-item active">Chi Tiết Đỗ Xe</li>
+            </ol>
+        </nav>
+        <div class="d-flex gap-2">
+            <a href="/customers" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left"></i> Quay lại
+            </a>
+            <button class="btn btn-outline-primary btn-sm" @onclick="LoadDetails">
+                <i class="bi bi-arrow-clockwise"></i> Làm mới
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @errorMessage
+            <button type="button" class="btn-close" @onclick="() => errorMessage = string.Empty"></button>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(successMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @successMessage
+            <button type="button" class="btn-close" @onclick="() => successMessage = string.Empty"></button>
+        </div>
+    }
 
     @if (isLoading)
     {
         <div class="text-center py-5">
             <div class="spinner-border text-primary"></div>
-            <p class="mt-2">Đang tải...</p>
+            <p class="mt-2">Đang tải thông tin chi tiết...</p>
         </div>
     }
-    else if (customer == null)
+    else if (details == null || !details.Success)
     {
         <div class="alert alert-warning">
-            Không tìm thấy khách hàng
+            @(details?.Message ?? "Không tìm thấy khách hàng")
         </div>
     }
     else
     {
-        <div class="row">
+        <!-- KPI Cards -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-3 col-6">
+                <div class="card bg-primary text-white h-100">
+                    <div class="card-body">
+                        <small class="opacity-75">Tổng Lượt Gửi Xe</small>
+                        <h3 class="mb-0">@details.TotalRegistrations</h3>
+                        <small>@details.TotalVehicles xe đã đăng ký</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card bg-success text-white h-100">
+                    <div class="card-body">
+                        <small class="opacity-75">Đang Đỗ Trong Bãi</small>
+                        <h3 class="mb-0">@details.ActiveParkingCount</h3>
+                        <small>Hoàn thành: @details.CompletedCount lượt</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card bg-info text-white h-100">
+                    <div class="card-body">
+                        <small class="opacity-75">Tổng Tiền Đã Thanh Toán</small>
+                        <h3 class="mb-0">@details.TotalPaidAmount.ToString("N0") đ</h3>
+                        <small>Từ @details.CompletedCount lượt đã check-out</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card bg-warning text-dark h-100">
+                    <div class="card-body">
+                        <small>Phí Tạm Tính Hiện Tại</small>
+                        <h3 class="mb-0">@details.CurrentEstimatedAmount.ToString("N0") đ</h3>
+                        <small>Tính đến thời điểm hiện tại</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Customer Info + Vehicles -->
+        <div class="row g-3 mb-4">
             <div class="col-md-4">
-                <div class="card">
+                <div class="card h-100">
                     <div class="card-header bg-primary text-white">
-                        <h5><i class="bi bi-person-circle"></i> Thông Tin Khách Hàng</h5>
+                        <h5 class="mb-0"><i class="bi bi-person-circle"></i> Thông Tin Khách Hàng</h5>
                     </div>
                     <div class="card-body">
-                        <p><strong>Họ và Tên:</strong><br />@customer.FullName</p>
-                        <p><strong>Số Điện Thoại:</strong><br />@customer.Phone</p>
-                        <p><strong>Email:</strong><br />@(customer.Email ?? "Chưa có")</p>
-                        <p><strong>ID:</strong><br /><small class="text-muted">@customer.CustomerId</small></p>
+                        <p class="mb-2"><strong>Họ và Tên:</strong><br />@details.FullName</p>
+                        <p class="mb-2"><strong>Số Điện Thoại:</strong><br />@details.Phone</p>
+                        <p class="mb-2"><strong>Email:</strong><br />@(details.Email ?? "Chưa có")</p>
+                        <p class="mb-0"><strong>Mã KH:</strong><br /><small class="text-muted">@details.CustomerId</small></p>
                     </div>
                 </div>
             </div>
 
             <div class="col-md-8">
-                <div class="card">
-                    <div class="card-header">
-                        <h5><i class="bi bi-car-front-fill"></i> Danh Sách Xe</h5>
+                <div class="card h-100">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="bi bi-car-front-fill"></i> Danh Sách Xe (@details.Vehicles.Count)</h5>
+                        <small class="text-muted">Click vào biển số để lọc lịch sử bên dưới</small>
                     </div>
-                    <div class="card-body">
-                        @if (customer.Vehicles.Any())
+                    <div class="card-body p-0">
+                        @if (details.Vehicles.Any())
                         {
                             <div class="table-responsive">
-                                <table class="table table-sm">
-                                    <thead>
+                                <table class="table table-hover table-sm mb-0">
+                                    <thead class="table-light">
                                         <tr>
                                             <th>Biển Số</th>
                                             <th>Loại Xe</th>
-                                            <th>Số Lần Đăng Ký</th>
+                                            <th>Trạng Thái Hiện Tại</th>
+                                            <th>Số Lượt</th>
+                                            <th class="text-end">Tổng Đã Chi</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        @foreach (var vehicle in customer.Vehicles)
+                                        @foreach (var v in details.Vehicles)
                                         {
-                                            <tr>
-                                                <td><strong>@vehicle.PlateNumber</strong></td>
-                                                <td>@vehicle.VehicleType</td>
+                                            <tr style="cursor: pointer;"
+                                                class="@(filterPlate == v.PlateNumber ? "table-primary" : "")"
+                                                @onclick="() => TogglePlateFilter(v.PlateNumber)">
+                                                <td><strong>@v.PlateNumber</strong></td>
+                                                <td>@v.VehicleType</td>
                                                 <td>
-                                                    <span class="badge bg-info">
-                                                        @vehicle.ParkingRegistrations.Count lần
-                                                    </span>
+                                                    @if (v.IsCurrentlyParked)
+                                                    {
+                                                        <span class="badge bg-success">Đang đỗ tại @v.CurrentSlotCode</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="badge bg-secondary">Không trong bãi</span>
+                                                    }
                                                 </td>
+                                                <td><span class="badge bg-info text-dark">@v.TotalTrips lượt</span></td>
+                                                <td class="text-end"><strong>@v.TotalSpent.ToString("N0") đ</strong></td>
                                             </tr>
                                         }
                                     </tbody>
@@ -82,35 +160,387 @@
                         }
                         else
                         {
-                            <p class="text-muted">Chưa có xe nào được đăng ký</p>
+                            <p class="text-muted p-3 mb-0">Chưa có xe nào được đăng ký</p>
                         }
                     </div>
                 </div>
             </div>
         </div>
+
+        <!-- Filters -->
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold small">Biển số xe</label>
+                        <select class="form-select form-select-sm" @bind="filterPlate">
+                            <option value="">Tất cả xe</option>
+                            @foreach (var v in details.Vehicles)
+                            {
+                                <option value="@v.PlateNumber">@v.PlateNumber (@v.VehicleType)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-bold small">Trạng thái</label>
+                        <select class="form-select form-select-sm" @bind="filterStatus">
+                            <option value="All">Tất cả</option>
+                            <option value="Active">Đang đỗ</option>
+                            <option value="CheckedOut">Đã check-out</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-bold small">Từ ngày</label>
+                        <input type="date" class="form-control form-control-sm" @bind="fromDate" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-bold small">Đến ngày</label>
+                        <input type="date" class="form-control form-control-sm" @bind="toDate" />
+                    </div>
+                    <div class="col-md-3 d-flex gap-2">
+                        <button class="btn btn-outline-secondary btn-sm flex-grow-1" @onclick="ClearFilters">
+                            <i class="bi bi-x-circle"></i> Đặt lại lọc
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Detailed Parking Records -->
+        <div class="card">
+            <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h5 class="mb-0"><i class="bi bi-clock-history"></i> Chi Tiết Giờ Check-in / Check-out & Giá Tiền</h5>
+                <span class="badge bg-dark">
+                    Hiển thị: @FilteredRecords.Count() lượt · Tổng tiền: @FilteredRecords.Sum(r => r.TotalAmount).ToString("N0") đ
+                </span>
+            </div>
+            <div class="card-body p-0">
+                @if (!FilteredRecords.Any())
+                {
+                    <div class="text-center py-4 text-muted">Không có lượt đỗ xe nào khớp với bộ lọc.</div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Biển Số / Loại Xe</th>
+                                    <th>Chỗ Đỗ</th>
+                                    <th>Check-in</th>
+                                    <th>Check-out</th>
+                                    <th>Thời Lượng</th>
+                                    <th class="text-end">Đơn Giá/Giờ</th>
+                                    <th class="text-end">Thành Tiền</th>
+                                    <th>Thanh Toán</th>
+                                    <th>Nhân Viên</th>
+                                    <th>Trạng Thái</th>
+                                    <th class="text-end">Thao Tác</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var rec in FilteredRecords)
+                                {
+                                    <tr class="@(rec.IsActive ? "table-success" : "")">
+                                        <td>
+                                            <strong>@rec.PlateNumber</strong>
+                                            <div class="small text-muted">@rec.VehicleType</div>
+                                        </td>
+                                        <td><span class="badge bg-primary">@rec.SlotCode</span></td>
+                                        <td><small>@rec.CheckInTime.ToString("dd/MM/yyyy HH:mm:ss")</small></td>
+                                        <td>
+                                            @if (rec.CheckOutTime.HasValue)
+                                            {
+                                                <small>@rec.CheckOutTime.Value.ToString("dd/MM/yyyy HH:mm:ss")</small>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-warning text-dark">Đang trong bãi</span>
+                                            }
+                                        </td>
+                                        <td><span class="badge bg-info text-dark">@rec.DurationDisplay</span></td>
+                                        <td class="text-end">@rec.PricePerHour.ToString("N0") đ</td>
+                                        <td class="text-end">
+                                            <strong>@rec.TotalAmount.ToString("N0") đ</strong>
+                                            @if (rec.IsEstimated)
+                                            {
+                                                <div><span class="badge bg-warning text-dark">Tạm tính</span></div>
+                                            }
+                                        </td>
+                                        <td>
+                                            @if (!string.IsNullOrEmpty(rec.PaymentMethod))
+                                            {
+                                                <div><span class="badge bg-secondary">@rec.PaymentMethod</span></div>
+                                                @if (rec.PaymentDate.HasValue)
+                                                {
+                                                    <small class="text-muted">@rec.PaymentDate.Value.ToString("dd/MM HH:mm")</small>
+                                                }
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted">-</span>
+                                            }
+                                        </td>
+                                        <td><small>@(rec.StaffName ?? "-")</small></td>
+                                        <td>
+                                            <span class="badge @(rec.IsActive ? "bg-success" : "bg-secondary")">
+                                                @(rec.IsActive ? "Đang đỗ" : "Đã hoàn thành")
+                                            </span>
+                                        </td>
+                                        <td class="text-end text-nowrap">
+                                            <button class="btn btn-sm btn-outline-info" title="Xem hóa đơn/chi tiết"
+                                                    @onclick="() => selectedRecord = rec">
+                                                <i class="bi bi-receipt"></i>
+                                            </button>
+                                            @if (rec.IsActive)
+                                            {
+                                                <button class="btn btn-sm btn-warning ms-1" title="Check-out & thu tiền"
+                                                        @onclick="() => OpenCheckOutModal(rec)">
+                                                    <i class="bi bi-cash-coin"></i> Check-out
+                                                </button>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
     }
 </div>
+
+<!-- Detail / Receipt Modal -->
+@if (selectedRecord != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-info text-white">
+                    <h5 class="modal-title"><i class="bi bi-receipt"></i> Chi Tiết Lượt Đỗ Xe</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="() => selectedRecord = null"></button>
+                </div>
+                <div class="modal-body">
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Biển số / Loại xe</span>
+                            <strong>@selectedRecord.PlateNumber (@selectedRecord.VehicleType)</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Vị trí đỗ</span>
+                            <strong>@selectedRecord.SlotCode</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Giờ vào (Check-in)</span>
+                            <strong>@selectedRecord.CheckInTime.ToString("dd/MM/yyyy HH:mm:ss")</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Giờ ra (Check-out)</span>
+                            <strong>@(selectedRecord.CheckOutTime?.ToString("dd/MM/yyyy HH:mm:ss") ?? "Chưa check-out")</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Thời lượng đỗ</span>
+                            <strong>@selectedRecord.DurationDisplay</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Đơn giá theo giờ</span>
+                            <strong>@selectedRecord.PricePerHour.ToString("N0") đ/giờ</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>@(selectedRecord.IsEstimated ? "Phí tạm tính" : "Số tiền đã thanh toán")</span>
+                            <strong class="text-primary fs-5">@selectedRecord.TotalAmount.ToString("N0") đ</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Phương thức thanh toán</span>
+                            <strong>@(selectedRecord.PaymentMethod ?? "Chưa thanh toán")</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Nhân viên phụ trách</span>
+                            <strong>@(selectedRecord.StaffName ?? "-")</strong>
+                        </li>
+                    </ul>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="() => selectedRecord = null">Đóng</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Check-out Modal -->
+@if (checkOutFeeInfo != null && checkOutTarget != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-warning">
+                    <h5 class="modal-title"><i class="bi bi-cash-coin"></i> Xác Nhận Check-out & Thanh Toán</h5>
+                    <button type="button" class="btn-close" @onclick="CloseCheckOutModal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">Xe: <strong>@checkOutFeeInfo.VehiclePlateNumber</strong> (@checkOutFeeInfo.VehicleType) · Chỗ <strong>@checkOutFeeInfo.SlotCode</strong></p>
+                    <p class="mb-2">Check-in: <strong>@checkOutFeeInfo.CheckInTime.ToString("dd/MM/yyyy HH:mm")</strong></p>
+                    <p class="mb-2">Check-out: <strong>@checkOutFeeInfo.CheckOutTime.ToString("dd/MM/yyyy HH:mm")</strong> (@checkOutFeeInfo.DurationDisplay)</p>
+                    <p class="mb-3">Đơn giá: <strong>@checkOutFeeInfo.PricePerHour.ToString("N0") đ/giờ</strong> · Tổng giờ: <strong>@checkOutFeeInfo.TotalHours h</strong></p>
+                    <div class="alert alert-primary d-flex justify-content-between align-items-center">
+                        <span>Tổng tiền thanh toán:</span>
+                        <strong class="fs-4">@checkOutFeeInfo.TotalAmount.ToString("N0") đ</strong>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-bold">Phương thức thanh toán</label>
+                        <select class="form-select" @bind="paymentMethod">
+                            <option value="Cash">Tiền mặt (Cash)</option>
+                            <option value="Transfer">Chuyển khoản (Transfer)</option>
+                            <option value="Card">Thẻ (Card)</option>
+                            <option value="Momo">Ví MoMo</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="CloseCheckOutModal">Hủy</button>
+                    <button type="button" class="btn btn-success" @onclick="ConfirmCheckOut" disabled="@isCheckingOut">
+                        @if (isCheckingOut)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        Xác Nhận Check-out
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
 
 @code {
     [Parameter]
     public Guid CustomerId { get; set; }
 
-    private Customer? customer;
+    private CustomerParkingDetailsResponse? details;
     private bool isLoading = true;
+    private string errorMessage = string.Empty;
+    private string successMessage = string.Empty;
+
+    private string filterPlate = string.Empty;
+    private string filterStatus = "All";
+    private DateTime? fromDate;
+    private DateTime? toDate;
+
+    private CustomerParkingRecordDto? selectedRecord;
+    private CustomerParkingRecordDto? checkOutTarget;
+    private CalculateFeeResponse? checkOutFeeInfo;
+    private string paymentMethod = "Cash";
+    private bool isCheckingOut;
+
+    private IEnumerable<CustomerParkingRecordDto> FilteredRecords
+    {
+        get
+        {
+            if (details == null) return Enumerable.Empty<CustomerParkingRecordDto>();
+            return details.Records.Where(r =>
+            {
+                if (!string.IsNullOrEmpty(filterPlate) && r.PlateNumber != filterPlate)
+                    return false;
+                if (filterStatus == "Active" && !r.IsActive)
+                    return false;
+                if (filterStatus == "CheckedOut" && r.IsActive)
+                    return false;
+                if (fromDate.HasValue && r.CheckInTime.Date < fromDate.Value.Date)
+                    return false;
+                if (toDate.HasValue && r.CheckInTime.Date > toDate.Value.Date)
+                    return false;
+                return true;
+            });
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
+        await LoadDetails();
+    }
+
+    private async Task LoadDetails()
+    {
         try
         {
-            customer = await CustomerService.GetCustomerWithFullDetailsAsync(CustomerId);
+            isLoading = true;
+            errorMessage = string.Empty;
+            details = await CustomerService.GetCustomerParkingDetailsAsync(CustomerId);
+            if (!details.Success)
+            {
+                errorMessage = details.Message;
+            }
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error: {ex.Message}");
+            errorMessage = $"Lỗi tải chi tiết: {ex.Message}";
         }
         finally
         {
             isLoading = false;
+        }
+    }
+
+    private void TogglePlateFilter(string plate)
+    {
+        filterPlate = filterPlate == plate ? string.Empty : plate;
+    }
+
+    private void ClearFilters()
+    {
+        filterPlate = string.Empty;
+        filterStatus = "All";
+        fromDate = null;
+        toDate = null;
+    }
+
+    private async Task OpenCheckOutModal(CustomerParkingRecordDto record)
+    {
+        errorMessage = string.Empty;
+        var fee = await SlotService.CalculateParkingFee(record.RegistrationId);
+        if (!fee.Success)
+        {
+            errorMessage = fee.Message;
+            return;
+        }
+        checkOutTarget = record;
+        checkOutFeeInfo = fee;
+        paymentMethod = "Cash";
+    }
+
+    private void CloseCheckOutModal()
+    {
+        checkOutTarget = null;
+        checkOutFeeInfo = null;
+    }
+
+    private async Task ConfirmCheckOut()
+    {
+        if (checkOutTarget == null || checkOutFeeInfo == null) return;
+        try
+        {
+            isCheckingOut = true;
+            var res = await SlotService.CheckOutWithPayment(new CheckOutWithPaymentRequest
+            {
+                RegistrationId = checkOutTarget.RegistrationId,
+                PaymentMethod = paymentMethod,
+                PaymentAmount = checkOutFeeInfo.TotalAmount
+            });
+            if (res.Success)
+            {
+                successMessage = $"Check-out thành công xe {checkOutTarget.PlateNumber} - Đã thu {res.TotalAmount:N0} đ";
+                CloseCheckOutModal();
+                await LoadDetails();
+            }
+            else
+            {
+                errorMessage = res.Message;
+            }
+        }
+        finally
+        {
+            isCheckingOut = false;
         }
     }
 }

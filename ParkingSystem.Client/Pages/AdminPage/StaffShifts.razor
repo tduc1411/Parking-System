@@ -1,0 +1,788 @@
+@page "/admin/shifts"
+@attribute [Authorize(Roles = "Admin")]
+@using ParkingSystem.Shared.DTOs
+@using ParkingSystem.Client.Services
+@inject IStaffManagementService StaffService
+@inject IJSRuntime JSRuntime
+@implements IDisposable
+
+<PageTitle>Quản Lý Ca Trực - Admin</PageTitle>
+
+<div class="container-fluid">
+    <div class="row mb-4 align-items-center">
+        <div class="col">
+            <h3><i class="bi bi-calendar-week-fill text-primary"></i> Quản Lý Phân Ca Nhân Viên</h3>
+            <p class="text-muted mb-0">
+                Ca hiện tại: <span class="badge bg-warning text-dark">@currentShiftLabel</span> |
+                Tuần @weekStart.ToString("dd/MM/yyyy") – @weekEnd.ToString("dd/MM/yyyy")
+            </p>
+        </div>
+        <div class="col-auto d-flex gap-2 flex-wrap">
+            <a href="/admin/staff" class="btn btn-outline-secondary">
+                <i class="bi bi-people-fill"></i> Danh Sách Staff
+            </a>
+            <button class="btn btn-success" @onclick="OpenBulkAssignModal">
+                <i class="bi bi-calendar-plus"></i> Phân Ca Hàng Loạt
+            </button>
+            <button class="btn btn-outline-primary" @onclick="LoadSchedule">
+                <i class="bi bi-arrow-clockwise"></i> Làm mới
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            <i class="bi bi-exclamation-triangle-fill"></i> @errorMessage
+            <button type="button" class="btn-close" @onclick="() => errorMessage = string.Empty"></button>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(successMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            <i class="bi bi-check-circle-fill"></i> @successMessage
+            <button type="button" class="btn-close" @onclick="() => successMessage = string.Empty"></button>
+        </div>
+    }
+
+    <!-- Summary Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-2 col-6">
+            <div class="card bg-primary text-white h-100">
+                <div class="card-body">
+                    <small class="opacity-75">Tổng Ca Tuần</small>
+                    <h3 class="mb-0">@summary.TotalShifts</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-6">
+            <div class="card bg-success text-white h-100">
+                <div class="card-body">
+                    <small class="opacity-75">Đang Trực</small>
+                    <h3 class="mb-0">@summary.CheckedInCount</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-6">
+            <div class="card bg-info text-white h-100">
+                <div class="card-body">
+                    <small class="opacity-75">Đã Hoàn Thành</small>
+                    <h3 class="mb-0">@summary.CompletedCount</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-6">
+            <div class="card bg-secondary text-white h-100">
+                <div class="card-body">
+                    <small class="opacity-75">Đã Lên Lịch</small>
+                    <h3 class="mb-0">@summary.ScheduledCount</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-6">
+            <div class="card bg-danger text-white h-100">
+                <div class="card-body">
+                    <small class="opacity-75">Vắng Mặt</small>
+                    <h3 class="mb-0">@summary.AbsentCount</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-6">
+            <div class="card @(summary.UncoveredDaysCount > 0 ? "bg-warning text-dark" : "bg-light text-dark") h-100">
+                <div class="card-body">
+                    <small>Ngày Chưa Có Ca</small>
+                    <h3 class="mb-0">@summary.UncoveredDaysCount / 7</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Week Navigation & Filters -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label fw-bold">Điều hướng tuần</label>
+                    <div class="btn-group w-100">
+                        <button class="btn btn-outline-secondary" @onclick="() => ChangeWeek(-7)">
+                            <i class="bi bi-chevron-left"></i> Tuần trước
+                        </button>
+                        <button class="btn btn-outline-primary" @onclick="GoToCurrentWeek">
+                            Tuần này
+                        </button>
+                        <button class="btn btn-outline-secondary" @onclick="() => ChangeWeek(7)">
+                            Tuần sau <i class="bi bi-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-bold">Lọc nhân viên</label>
+                    <select class="form-select" @bind="selectedStaffFilter" @bind:after="LoadSchedule">
+                        <option value="">Tất cả nhân viên</option>
+                        @foreach (var s in staffs)
+                        {
+                            <option value="@s.StaffId">@s.FullName (@s.Username)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-bold">Lọc loại ca</label>
+                    <select class="form-select" @bind="selectedShiftFilter" @bind:after="LoadSchedule">
+                        <option value="All">Tất cả các ca</option>
+                        <option value="Sáng">Sáng (06:00 - 14:00)</option>
+                        <option value="Chiều">Chiều (14:00 - 22:00)</option>
+                        <option value="Tối">Tối (22:00 - 06:00)</option>
+                        <option value="Full-time">Full-time (06:00 - 22:00)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary"></div>
+            <p class="mt-2">Đang tải lịch phân ca...</p>
+        </div>
+    }
+    else if (staffs.Count == 0)
+    {
+        <div class="alert alert-info">Chưa có nhân viên nào trong hệ thống.</div>
+    }
+    else
+    {
+        <!-- Weekly Matrix -->
+        <div class="card mb-4">
+            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-table"></i> Bảng Phân Ca Theo Tuần (Click vào ô để thêm/sửa ca)</h6>
+                <small class="text-muted">Mỗi ô hiển thị ca trực, trạng thái, lượt xe và doanh thu trong ca</small>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-bordered align-middle mb-0 shift-matrix">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="min-width: 190px;">Nhân Viên</th>
+                                @for (int i = 0; i < 7; i++)
+                                {
+                                    var day = weekStart.AddDays(i);
+                                    var isToday = day.Date == DateTime.Today;
+                                    <th class="text-center @(isToday ? "table-primary" : "")" style="min-width: 145px;">
+                                        <div>@GetDayName(day.DayOfWeek)</div>
+                                        <small class="text-muted">@day.ToString("dd/MM")</small>
+                                        @if (isToday)
+                                        {
+                                            <span class="badge bg-primary ms-1">Hôm nay</span>
+                                        }
+                                    </th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var staff in staffs)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="fw-bold">@staff.FullName</div>
+                                        <small class="text-muted">@@@staff.Username</small>
+                                        @if (!string.IsNullOrEmpty(staff.Shift))
+                                        {
+                                            <div><span class="badge bg-light text-dark border mt-1">Mặc định: @staff.Shift</span></div>
+                                        }
+                                    </td>
+                                    @for (int i = 0; i < 7; i++)
+                                    {
+                                        var day = weekStart.AddDays(i);
+                                        var cellShifts = shifts
+                                            .Where(s => s.StaffId == staff.StaffId && s.WorkDate.Date == day.Date)
+                                            .OrderBy(s => s.StartTime)
+                                            .ToList();
+                                        <td class="p-2 align-top @(day.Date == DateTime.Today ? "bg-primary bg-opacity-10" : "")">
+                                            @foreach (var sh in cellShifts)
+                                            {
+                                                <div class="shift-pill p-2 mb-1 rounded border @GetShiftCardClass(sh.Status)"
+                                                     style="cursor: pointer;"
+                                                     @onclick="() => OpenEditShiftModal(sh)">
+                                                    <div class="d-flex justify-content-between align-items-center">
+                                                        <span class="fw-bold small">@sh.ShiftType</span>
+                                                        <span class="badge @GetStatusBadgeClass(sh.Status)">@GetStatusText(sh.Status)</span>
+                                                    </div>
+                                                    <div class="small text-muted">@sh.TimeRangeDisplay</div>
+                                                    @if (sh.RegistrationsHandled > 0 || sh.RevenueCollected > 0)
+                                                    {
+                                                        <div class="small mt-1 text-dark">
+                                                            <i class="bi bi-car-front"></i> @sh.RegistrationsHandled lượt ·
+                                                            <strong>@sh.RevenueCollected.ToString("N0")đ</strong>
+                                                        </div>
+                                                    }
+                                                </div>
+                                            }
+                                            <button class="btn btn-sm btn-outline-secondary w-100 py-0 mt-1"
+                                                    title="Thêm ca cho @staff.FullName ngày @day.ToString("dd/MM")"
+                                                    @onclick="() => OpenAddShiftModal(staff.StaffId, day, staff.Shift)">
+                                                <i class="bi bi-plus"></i>
+                                            </button>
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Shift Details & Performance Table -->
+        <div class="card">
+            <div class="card-header bg-light">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-bar-chart-line-fill"></i> Chi Tiết Ca Trực & Hiệu Suất Trong Tuần</h6>
+            </div>
+            <div class="card-body p-0">
+                @if (shifts.Count == 0)
+                {
+                    <div class="text-center py-4 text-muted">Chưa có ca trực nào được phân trong tuần này.</div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Ngày</th>
+                                    <th>Nhân Viên</th>
+                                    <th>Ca</th>
+                                    <th>Giờ Quy Định</th>
+                                    <th>Vào / Kết Ca Thực Tế</th>
+                                    <th>Trạng Thái</th>
+                                    <th>Lượt Xe</th>
+                                    <th>Doanh Thu Ca</th>
+                                    <th>Ghi Chú</th>
+                                    <th class="text-end">Thao Tác</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var sh in shifts)
+                                {
+                                    <tr>
+                                        <td>@sh.WorkDate.ToString("dd/MM/yyyy")</td>
+                                        <td><strong>@sh.StaffName</strong></td>
+                                        <td><span class="badge bg-info text-dark">@sh.ShiftType</span></td>
+                                        <td>@sh.TimeRangeDisplay</td>
+                                        <td>
+                                            <small>
+                                                @(sh.ActualCheckIn?.ToString("HH:mm") ?? "--") - @(sh.ActualCheckOut?.ToString("HH:mm") ?? "--")
+                                            </small>
+                                        </td>
+                                        <td><span class="badge @GetStatusBadgeClass(sh.Status)">@GetStatusText(sh.Status)</span></td>
+                                        <td><span class="badge bg-primary">@sh.RegistrationsHandled</span></td>
+                                        <td><strong>@sh.RevenueCollected.ToString("N0") đ</strong></td>
+                                        <td><small class="text-muted">@(sh.Note ?? "-")</small></td>
+                                        <td class="text-end">
+                                            <button class="btn btn-sm btn-outline-primary" @onclick="() => OpenEditShiftModal(sh)">
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                            @if (sh.Status == "Scheduled" || sh.Status == "Cancelled" || sh.Status == "Absent")
+                                            {
+                                                <button class="btn btn-sm btn-outline-danger ms-1" @onclick="() => DeleteShift(sh)">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Modal Assign/Edit Single Shift -->
+@if (showShiftModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">
+                        @(editingShiftId.HasValue ? "Cập Nhật Ca Trực" : "Phân Ca Trực Mới")
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CloseShiftModal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Nhân viên</label>
+                        <select class="form-select" @bind="shiftForm.StaffId" disabled="@editingShiftId.HasValue">
+                            @foreach (var s in staffs)
+                            {
+                                <option value="@s.StaffId">@s.FullName (@s.Username)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Ngày làm việc</label>
+                            <input type="date" class="form-control" @bind="shiftForm.WorkDate" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Loại ca</label>
+                            <select class="form-select" @bind="shiftForm.ShiftType">
+                                <option value="Sáng">Sáng (06:00 - 14:00)</option>
+                                <option value="Chiều">Chiều (14:00 - 22:00)</option>
+                                <option value="Tối">Tối (22:00 - 06:00)</option>
+                                <option value="Full-time">Full-time (06:00 - 22:00)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    @if (editingShiftId.HasValue)
+                    {
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Trạng thái ca</label>
+                            <select class="form-select" @bind="editingStatus">
+                                <option value="Scheduled">Đã lên lịch (Scheduled)</option>
+                                <option value="CheckedIn">Đang trực (CheckedIn)</option>
+                                <option value="Completed">Hoàn thành (Completed)</option>
+                                <option value="Absent">Vắng mặt (Absent)</option>
+                                <option value="Cancelled">Đã hủy (Cancelled)</option>
+                            </select>
+                        </div>
+                    }
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Ghi chú</label>
+                        <textarea class="form-control" rows="2" @bind="shiftForm.Note" placeholder="VD: Trực cổng chính / bàn giao..."></textarea>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(modalError))
+                    {
+                        <div class="alert alert-danger mb-0">@modalError</div>
+                    }
+                </div>
+                <div class="modal-footer">
+                    @if (editingShiftId.HasValue && (editingStatus == "Scheduled" || editingStatus == "Cancelled" || editingStatus == "Absent"))
+                    {
+                        <button type="button" class="btn btn-outline-danger me-auto" @onclick="DeleteEditingShift" disabled="@isSubmitting">
+                            <i class="bi bi-trash"></i> Xóa ca
+                        </button>
+                    }
+                    <button type="button" class="btn btn-secondary" @onclick="CloseShiftModal">Hủy</button>
+                    <button type="button" class="btn btn-primary" @onclick="SaveSingleShift" disabled="@isSubmitting">
+                        @if (isSubmitting)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        Lưu
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Modal Bulk Assign -->
+@if (showBulkModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title"><i class="bi bi-calendar-plus"></i> Phân Ca Hàng Loạt Trong Tuần</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="() => showBulkModal = false"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Chọn nhân viên</label>
+                            <div class="border rounded p-2" style="max-height: 220px; overflow-y: auto;">
+                                @foreach (var s in staffs)
+                                {
+                                    var isChecked = bulkStaffIds.Contains(s.StaffId);
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" checked="@isChecked"
+                                               @onchange="e => ToggleBulkStaff(s.StaffId, (bool)(e.Value ?? false))" />
+                                        <label class="form-check-label">@s.FullName <small class="text-muted">(@(s.Shift ?? "Chưa có ca mặc định"))</small></label>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Chọn ngày trong tuần</label>
+                            <div class="border rounded p-2">
+                                @for (int i = 0; i < 7; i++)
+                                {
+                                    var d = weekStart.AddDays(i);
+                                    var isChecked = bulkDates.Contains(d.Date);
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" checked="@isChecked"
+                                               @onchange="e => ToggleBulkDate(d.Date, (bool)(e.Value ?? false))" />
+                                        <label class="form-check-label">@GetDayName(d.DayOfWeek) - @d.ToString("dd/MM/yyyy")</label>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Loại ca áp dụng</label>
+                            <select class="form-select" @bind="bulkShiftType">
+                                <option value="Sáng">Sáng (06:00 - 14:00)</option>
+                                <option value="Chiều">Chiều (14:00 - 22:00)</option>
+                                <option value="Tối">Tối (22:00 - 06:00)</option>
+                                <option value="Full-time">Full-time (06:00 - 22:00)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Ghi chú chung</label>
+                            <input type="text" class="form-control" @bind="bulkNote" placeholder="Ghi chú (tùy chọn)" />
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(modalError))
+                    {
+                        <div class="alert alert-danger mt-3 mb-0">@modalError</div>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="() => showBulkModal = false">Hủy</button>
+                    <button type="button" class="btn btn-success" @onclick="SaveBulkAssign" disabled="@isSubmitting">
+                        @if (isSubmitting)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        Áp Dụng Phân Ca
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private DateTime weekStart;
+    private DateTime weekEnd;
+    private string currentShiftLabel = string.Empty;
+    private List<StaffDto> staffs = new();
+    private List<StaffShiftDto> shifts = new();
+    private ShiftSummaryDto summary = new();
+
+    private string selectedStaffFilter = string.Empty;
+    private string selectedShiftFilter = "All";
+    private bool isLoading = true;
+    private string errorMessage = string.Empty;
+    private string successMessage = string.Empty;
+
+    // Single shift modal
+    private bool showShiftModal;
+    private Guid? editingShiftId;
+    private string editingStatus = "Scheduled";
+    private AssignShiftRequest shiftForm = new();
+    private string modalError = string.Empty;
+    private bool isSubmitting;
+
+    // Bulk assign modal
+    private bool showBulkModal;
+    private HashSet<Guid> bulkStaffIds = new();
+    private HashSet<DateTime> bulkDates = new();
+    private string bulkShiftType = "Sáng";
+    private string? bulkNote;
+
+    protected override async Task OnInitializedAsync()
+    {
+        weekStart = GetMondayOfWeek(DateTime.Today);
+        weekEnd = weekStart.AddDays(6);
+
+        StaffService.OnShiftUpdated += HandleShiftUpdated;
+        StaffService.OnShiftDeleted += HandleShiftDeleted;
+
+        await LoadSchedule();
+    }
+
+    private static DateTime GetMondayOfWeek(DateTime date)
+    {
+        var diff = (7 + (date.DayOfWeek - DayOfWeek.Monday)) % 7;
+        return date.AddDays(-diff).Date;
+    }
+
+    private async Task LoadSchedule()
+    {
+        try
+        {
+            isLoading = true;
+            errorMessage = string.Empty;
+
+            Guid? staffId = Guid.TryParse(selectedStaffFilter, out var parsed) ? parsed : null;
+            var res = await StaffService.GetShiftSchedule(weekStart, staffId, selectedShiftFilter);
+
+            if (res.Success)
+            {
+                weekStart = res.WeekStart;
+                weekEnd = res.WeekEnd;
+                currentShiftLabel = res.CurrentActiveShiftType;
+                staffs = res.Staffs;
+                shifts = res.Shifts;
+                summary = res.Summary;
+            }
+            else
+            {
+                errorMessage = res.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Lỗi tải lịch ca: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task ChangeWeek(int days)
+    {
+        weekStart = weekStart.AddDays(days);
+        weekEnd = weekStart.AddDays(6);
+        await LoadSchedule();
+    }
+
+    private async Task GoToCurrentWeek()
+    {
+        weekStart = GetMondayOfWeek(DateTime.Today);
+        weekEnd = weekStart.AddDays(6);
+        await LoadSchedule();
+    }
+
+    private void OpenAddShiftModal(Guid staffId, DateTime workDate, string? defaultShift)
+    {
+        editingShiftId = null;
+        editingStatus = "Scheduled";
+        modalError = string.Empty;
+        shiftForm = new AssignShiftRequest
+        {
+            StaffId = staffId,
+            WorkDate = workDate.Date,
+            ShiftType = !string.IsNullOrEmpty(defaultShift) ? defaultShift : "Sáng"
+        };
+        showShiftModal = true;
+    }
+
+    private void OpenEditShiftModal(StaffShiftDto sh)
+    {
+        editingShiftId = sh.ShiftId;
+        editingStatus = sh.Status;
+        modalError = string.Empty;
+        shiftForm = new AssignShiftRequest
+        {
+            ShiftId = sh.ShiftId,
+            StaffId = sh.StaffId,
+            WorkDate = sh.WorkDate.Date,
+            ShiftType = sh.ShiftType,
+            Note = sh.Note
+        };
+        showShiftModal = true;
+    }
+
+    private void CloseShiftModal()
+    {
+        showShiftModal = false;
+        modalError = string.Empty;
+    }
+
+    private async Task SaveSingleShift()
+    {
+        try
+        {
+            isSubmitting = true;
+            modalError = string.Empty;
+
+            var saveRes = await StaffService.AssignStaffShift(shiftForm);
+            if (!saveRes.Success)
+            {
+                modalError = saveRes.Message;
+                return;
+            }
+
+            if (editingShiftId.HasValue && saveRes.Shift != null && saveRes.Shift.Status != editingStatus)
+            {
+                var statusRes = await StaffService.UpdateShiftStatus(new UpdateShiftStatusRequest
+                {
+                    ShiftId = editingShiftId.Value,
+                    Status = editingStatus,
+                    Note = shiftForm.Note
+                });
+                if (!statusRes.Success)
+                {
+                    modalError = statusRes.Message;
+                    return;
+                }
+            }
+
+            successMessage = saveRes.Message;
+            showShiftModal = false;
+            await LoadSchedule();
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private async Task DeleteEditingShift()
+    {
+        if (!editingShiftId.HasValue) return;
+        var res = await StaffService.DeleteStaffShift(editingShiftId.Value);
+        if (res.Success)
+        {
+            successMessage = res.Message;
+            showShiftModal = false;
+            await LoadSchedule();
+        }
+        else
+        {
+            modalError = res.Message;
+        }
+    }
+
+    private async Task DeleteShift(StaffShiftDto sh)
+    {
+        var ok = await JSRuntime.InvokeAsync<bool>("confirm",
+            $"Xóa ca {sh.ShiftType} của {sh.StaffName} ngày {sh.WorkDate:dd/MM/yyyy}?");
+        if (!ok) return;
+
+        var res = await StaffService.DeleteStaffShift(sh.ShiftId);
+        if (res.Success)
+        {
+            successMessage = res.Message;
+            await LoadSchedule();
+        }
+        else
+        {
+            errorMessage = res.Message;
+        }
+    }
+
+    private void OpenBulkAssignModal()
+    {
+        modalError = string.Empty;
+        bulkStaffIds = staffs.Select(s => s.StaffId).ToHashSet();
+        bulkDates = Enumerable.Range(0, 5).Select(i => weekStart.AddDays(i).Date).ToHashSet();
+        bulkShiftType = "Sáng";
+        bulkNote = null;
+        showBulkModal = true;
+    }
+
+    private void ToggleBulkStaff(Guid staffId, bool selected)
+    {
+        if (selected) bulkStaffIds.Add(staffId);
+        else bulkStaffIds.Remove(staffId);
+    }
+
+    private void ToggleBulkDate(DateTime date, bool selected)
+    {
+        if (selected) bulkDates.Add(date.Date);
+        else bulkDates.Remove(date.Date);
+    }
+
+    private async Task SaveBulkAssign()
+    {
+        try
+        {
+            isSubmitting = true;
+            modalError = string.Empty;
+
+            var res = await StaffService.BulkAssignShifts(new BulkAssignShiftRequest
+            {
+                StaffIds = bulkStaffIds.ToList(),
+                WorkDates = bulkDates.OrderBy(d => d).ToList(),
+                ShiftType = bulkShiftType,
+                Note = bulkNote
+            });
+
+            if (res.Success)
+            {
+                successMessage = res.Message;
+                showBulkModal = false;
+                await LoadSchedule();
+            }
+            else
+            {
+                modalError = res.Message;
+            }
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private async void HandleShiftUpdated(StaffShiftDto updated)
+    {
+        if (updated.WorkDate.Date < weekStart.Date || updated.WorkDate.Date > weekEnd.Date)
+            return;
+
+        await InvokeAsync(() =>
+        {
+            var idx = shifts.FindIndex(s => s.ShiftId == updated.ShiftId);
+            if (idx >= 0) shifts[idx] = updated;
+            else shifts.Add(updated);
+            StateHasChanged();
+        });
+    }
+
+    private async void HandleShiftDeleted(Guid shiftId)
+    {
+        await InvokeAsync(() =>
+        {
+            shifts.RemoveAll(s => s.ShiftId == shiftId);
+            StateHasChanged();
+        });
+    }
+
+    private static string GetDayName(DayOfWeek d) => d switch
+    {
+        DayOfWeek.Monday => "Thứ 2",
+        DayOfWeek.Tuesday => "Thứ 3",
+        DayOfWeek.Wednesday => "Thứ 4",
+        DayOfWeek.Thursday => "Thứ 5",
+        DayOfWeek.Friday => "Thứ 6",
+        DayOfWeek.Saturday => "Thứ 7",
+        DayOfWeek.Sunday => "Chủ Nhật",
+        _ => ""
+    };
+
+    private static string GetStatusText(string status) => status switch
+    {
+        "Scheduled" => "Lịch",
+        "CheckedIn" => "Đang trực",
+        "Completed" => "Xong",
+        "Absent" => "Vắng",
+        "Cancelled" => "Hủy",
+        _ => status
+    };
+
+    private static string GetStatusBadgeClass(string status) => status switch
+    {
+        "Scheduled" => "bg-secondary",
+        "CheckedIn" => "bg-success",
+        "Completed" => "bg-info text-dark",
+        "Absent" => "bg-danger",
+        "Cancelled" => "bg-dark",
+        _ => "bg-secondary"
+    };
+
+    private static string GetShiftCardClass(string status) => status switch
+    {
+        "CheckedIn" => "bg-success bg-opacity-10 border-success",
+        "Completed" => "bg-info bg-opacity-10 border-info",
+        "Absent" => "bg-danger bg-opacity-10 border-danger",
+        "Cancelled" => "bg-light text-muted",
+        _ => "bg-white"
+    };
+
+    public void Dispose()
+    {
+        StaffService.OnShiftUpdated -= HandleShiftUpdated;
+        StaffService.OnShiftDeleted -= HandleShiftDeleted;
+    }
+}

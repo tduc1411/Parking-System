@@ -33,6 +33,8 @@ public partial class ParkingManagementContext : DbContext
 
     public virtual DbSet<Staff> Staff { get; set; }
 
+    public virtual DbSet<StaffShift> StaffShifts { get; set; }
+
     public virtual DbSet<Vehicle> Vehicles { get; set; }
     public virtual DbSet<ParkingPrice> ParkingPrices { get; set; }
 
@@ -289,6 +291,38 @@ public partial class ParkingManagementContext : DbContext
             entity.Property(e => e.PasswordHash).HasMaxLength(100);
             entity.Property(e => e.Shift).HasMaxLength(50);
             entity.Property(e => e.Username).HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<StaffShift>(entity =>
+        {
+            entity.HasKey(e => e.ShiftId);
+
+            entity.ToTable("StaffShift");
+
+            entity.HasIndex(e => new { e.StaffId, e.WorkDate, e.ShiftType }, "UQ_StaffShift_Staff_Date_Type").IsUnique();
+            entity.HasIndex(e => e.WorkDate, "IDX_StaffShift_WorkDate");
+
+            entity.Property(e => e.ShiftId)
+                .HasDefaultValueSql("(newid())")
+                .HasColumnName("ShiftID");
+            entity.Property(e => e.StaffId).HasColumnName("StaffID");
+            entity.Property(e => e.WorkDate).HasColumnType("date");
+            entity.Property(e => e.ShiftType).HasMaxLength(30);
+            entity.Property(e => e.Status)
+                .HasMaxLength(20)
+                .HasDefaultValue("Scheduled");
+            entity.Property(e => e.ActualCheckIn).HasColumnType("datetime");
+            entity.Property(e => e.ActualCheckOut).HasColumnType("datetime");
+            entity.Property(e => e.Note).HasMaxLength(500);
+            entity.Property(e => e.CreatedDate)
+                .HasDefaultValueSql("(getdate())")
+                .HasColumnType("datetime");
+            entity.Property(e => e.UpdatedDate).HasColumnType("datetime");
+
+            entity.HasOne(d => d.Staff).WithMany(p => p.StaffShifts)
+                .HasForeignKey(d => d.StaffId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_StaffShift_Staff");
         });
 
         modelBuilder.Entity<Vehicle>(entity =>

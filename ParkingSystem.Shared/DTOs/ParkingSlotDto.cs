@@ -51,6 +51,11 @@ public class ParkingHistoryDto
     public DateTime? CheckOutTime { get; set; }
     public string Status { get; set; } = string.Empty; // InUse, CheckedOut
     public string? StaffName { get; set; }
+    public decimal PricePerHour { get; set; }
+    public decimal TotalAmount { get; set; }
+    public bool IsEstimated { get; set; }
+    public string? PaymentMethod { get; set; }
+    public DateTime? PaymentDate { get; set; }
 
     // Computed properties
     public string Duration
@@ -104,6 +109,8 @@ public class ParkingHistoryResponse
     public List<ParkingHistoryDto> Histories { get; set; } = new();
     public int TotalRecords { get; set; }
     public int ActiveParking { get; set; } // Số xe đang đỗ
+    public decimal TotalSpent { get; set; }
+    public decimal EstimatedCurrentFee { get; set; }
 }
 
 /// <summary>

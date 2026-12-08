@@ -9,10 +9,21 @@ namespace ParkingSystem.Client.Services
         Task<StaffOperationResponse> CreateStaff(CreateStaffRequest request);
         Task<StaffOperationResponse> UpdateStaff(UpdateStaffRequest request);
         Task<StaffOperationResponse> DeleteStaff(DeleteStaffRequest request);
+        Task<ShiftScheduleResponse> GetShiftSchedule(DateTime weekStartDate, Guid? staffIdFilter = null, string? shiftTypeFilter = null);
+        Task<ShiftOperationResponse> AssignStaffShift(AssignShiftRequest request);
+        Task<ShiftOperationResponse> BulkAssignShifts(BulkAssignShiftRequest request);
+        Task<ShiftOperationResponse> UpdateShiftStatus(UpdateShiftStatusRequest request);
+        Task<ShiftOperationResponse> DeleteStaffShift(Guid shiftId);
+        Task<StaffOperationResponse> QuickUpdateStaffDefaultShift(Guid staffId, string? defaultShift);
+        Task<MyShiftsResponse> GetMyShifts(Guid staffId, DateTime fromDate, DateTime toDate);
+        Task<ShiftOperationResponse> CheckInShift(Guid shiftId, Guid staffId);
+        Task<ShiftOperationResponse> CheckOutShift(Guid shiftId, Guid staffId, string? note = null);
 
         event Action<StaffDto>? OnStaffCreated;
         event Action<StaffDto>? OnStaffUpdated;
         event Action<Guid>? OnStaffDeleted;
+        event Action<StaffShiftDto>? OnShiftUpdated;
+        event Action<Guid>? OnShiftDeleted;
     }
 
     public class StaffManagementService : IStaffManagementService
@@ -25,6 +36,8 @@ namespace ParkingSystem.Client.Services
         public event Action<StaffDto>? OnStaffCreated;
         public event Action<StaffDto>? OnStaffUpdated;
         public event Action<Guid>? OnStaffDeleted;
+        public event Action<StaffShiftDto>? OnShiftUpdated;
+        public event Action<Guid>? OnShiftDeleted;
 
         public StaffManagementService(ISignalRConnectionService connectionService)
         {
@@ -69,6 +82,16 @@ namespace ParkingSystem.Client.Services
             {
                 Console.WriteLine($"[SignalR Event] Staff deleted: {staffId}");
                 OnStaffDeleted?.Invoke(staffId);
+            });
+
+            Connection.On<StaffShiftDto>("OnShiftUpdated", (shift) =>
+            {
+                OnShiftUpdated?.Invoke(shift);
+            });
+
+            Connection.On<Guid>("OnShiftDeleted", (shiftId) =>
+            {
+                OnShiftDeleted?.Invoke(shiftId);
             });
         }
 
@@ -180,6 +203,132 @@ namespace ParkingSystem.Client.Services
                     Success = false,
                     Message = $"Lỗi: {ex.Message}"
                 };
+            }
+        }
+
+        public async Task<ShiftScheduleResponse> GetShiftSchedule(
+            DateTime weekStartDate, Guid? staffIdFilter = null, string? shiftTypeFilter = null)
+        {
+            try
+            {
+                await EnsureConnectedAsync();
+                return await Connection.InvokeAsync<ShiftScheduleResponse>(
+                    "GetShiftSchedule", weekStartDate, staffIdFilter, shiftTypeFilter);
+            }
+            catch (Exception ex)
+            {
+                return new ShiftScheduleResponse
+                {
+                    Success = false,
+                    Message = $"Lỗi tải lịch ca: {ex.Message}",
+                    WeekStart = weekStartDate.Date,
+                    WeekEnd = weekStartDate.Date.AddDays(6)
+                };
+            }
+        }
+
+        public async Task<ShiftOperationResponse> AssignStaffShift(AssignShiftRequest request)
+        {
+            try
+            {
+                await EnsureConnectedAsync();
+                return await Connection.InvokeAsync<ShiftOperationResponse>("AssignStaffShift", request);
+            }
+            catch (Exception ex)
+            {
+                return new ShiftOperationResponse { Success = false, Message = $"Lỗi: {ex.Message}" };
+            }
+        }
+
+        public async Task<ShiftOperationResponse> BulkAssignShifts(BulkAssignShiftRequest request)
+        {
+            try
+            {
+                await EnsureConnectedAsync();
+                return await Connection.InvokeAsync<ShiftOperationResponse>("BulkAssignShifts", request);
+            }
+            catch (Exception ex)
+            {
+                return new ShiftOperationResponse { Success = false, Message = $"Lỗi: {ex.Message}" };
+            }
+        }
+
+        public async Task<ShiftOperationResponse> UpdateShiftStatus(UpdateShiftStatusRequest request)
+        {
+            try
+            {
+                await EnsureConnectedAsync();
+                return await Connection.InvokeAsync<ShiftOperationResponse>("UpdateShiftStatus", request);
+            }
+            catch (Exception ex)
+            {
+                return new ShiftOperationResponse { Success = false, Message = $"Lỗi: {ex.Message}" };
+            }
+        }
+
+        public async Task<ShiftOperationResponse> DeleteStaffShift(Guid shiftId)
+        {
+            try
+            {
+                await EnsureConnectedAsync();
+                return await Connection.InvokeAsync<ShiftOperationResponse>("DeleteStaffShift", shiftId);
+            }
+            catch (Exception ex)
+            {
+                return new ShiftOperationResponse { Success = false, Message = $"Lỗi: {ex.Message}" };
+            }
+        }
+
+        public async Task<StaffOperationResponse> QuickUpdateStaffDefaultShift(Guid staffId, string? defaultShift)
+        {
+            try
+            {
+                await EnsureConnectedAsync();
+                return await Connection.InvokeAsync<StaffOperationResponse>(
+                    "QuickUpdateStaffDefaultShift", staffId, defaultShift);
+            }
+            catch (Exception ex)
+            {
+                return new StaffOperationResponse { Success = false, Message = $"Lỗi: {ex.Message}" };
+            }
+        }
+
+        public async Task<MyShiftsResponse> GetMyShifts(Guid staffId, DateTime fromDate, DateTime toDate)
+        {
+            try
+            {
+                await EnsureConnectedAsync();
+                return await Connection.InvokeAsync<MyShiftsResponse>("GetMyShifts", staffId, fromDate, toDate);
+            }
+            catch (Exception ex)
+            {
+                return new MyShiftsResponse { Success = false, Message = $"Lỗi: {ex.Message}" };
+            }
+        }
+
+        public async Task<ShiftOperationResponse> CheckInShift(Guid shiftId, Guid staffId)
+        {
+            try
+            {
+                await EnsureConnectedAsync();
+                return await Connection.InvokeAsync<ShiftOperationResponse>("CheckInShift", shiftId, staffId);
+            }
+            catch (Exception ex)
+            {
+                return new ShiftOperationResponse { Success = false, Message = $"Lỗi: {ex.Message}" };
+            }
+        }
+
+        public async Task<ShiftOperationResponse> CheckOutShift(Guid shiftId, Guid staffId, string? note = null)
+        {
+            try
+            {
+                await EnsureConnectedAsync();
+                return await Connection.InvokeAsync<ShiftOperationResponse>("CheckOutShift", shiftId, staffId, note);
+            }
+            catch (Exception ex)
+            {
+                return new ShiftOperationResponse { Success = false, Message = $"Lỗi: {ex.Message}" };
             }
         }
     }

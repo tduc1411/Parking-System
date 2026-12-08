@@ -11,13 +11,25 @@ namespace ParkingSystem.Server.Hubs
         {
             try
             {
-                var histories = await _context.ParkingRegistrations
+                var now = DateTime.Now;
+                var priceMap = await GetActivePriceMapAsync();
+
+                var registrations = await _context.ParkingRegistrations
+                    .AsNoTracking()
                     .Include(pr => pr.Vehicle)
                     .Include(pr => pr.Slot)
                     .Include(pr => pr.Staff)
+                    .Include(pr => pr.Payments)
                     .Where(pr => pr.Vehicle.CustomerId == customerId)
                     .OrderByDescending(pr => pr.CheckInTime)
-                    .Select(pr => new ParkingHistoryDto
+                    .ToListAsync();
+
+                var histories = registrations.Select(pr =>
+                {
+                    var (pricePerHour, totalAmount, isEstimated, paymentMethod, paymentDate) =
+                        ResolveRegistrationPricing(pr, priceMap, now);
+
+                    return new ParkingHistoryDto
                     {
                         RegistrationID = pr.RegistrationId,
                         PlateNumber = pr.Vehicle.PlateNumber,
@@ -26,11 +38,16 @@ namespace ParkingSystem.Server.Hubs
                         CheckInTime = pr.CheckInTime,
                         CheckOutTime = pr.CheckOutTime,
                         Status = pr.Status,
-                        StaffName = pr.Staff != null ? pr.Staff.FullName : null
-                    })
-                    .ToListAsync();
+                        StaffName = pr.Staff != null ? pr.Staff.FullName : null,
+                        PricePerHour = pricePerHour,
+                        TotalAmount = totalAmount,
+                        IsEstimated = isEstimated,
+                        PaymentMethod = paymentMethod,
+                        PaymentDate = paymentDate
+                    };
+                }).ToList();
 
-                var activeCount = histories.Count(h => h.Status == "Active");
+                var activeCount = histories.Count(h => h.Status == "Active" || h.Status == "CheckedIn");
 
                 return new ParkingHistoryResponse
                 {
@@ -38,7 +55,9 @@ namespace ParkingSystem.Server.Hubs
                     Message = "Lấy lịch sử thành công",
                     Histories = histories,
                     TotalRecords = histories.Count,
-                    ActiveParking = activeCount
+                    ActiveParking = activeCount,
+                    TotalSpent = histories.Where(h => !h.IsEstimated).Sum(h => h.TotalAmount),
+                    EstimatedCurrentFee = histories.Where(h => h.IsEstimated).Sum(h => h.TotalAmount)
                 };
             }
             catch (Exception ex)

@@ -62,5 +62,44 @@ namespace ParkingSystem.Server.Hubs
             var hours = Math.Max((checkOutTime - registration.CheckInTime).TotalHours, 0);
             return (pricePerHour, Math.Round((decimal)hours * pricePerHour, 0));
         }
+
+        private async Task<Dictionary<string, decimal>> GetActivePriceMapAsync()
+        {
+            var prices = await _context.ParkingPrices
+                .AsNoTracking()
+                .Where(p => p.IsActive)
+                .ToListAsync();
+
+            var map = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in prices)
+            {
+                map[p.VehicleType.Trim()] = p.PricePerHour;
+            }
+            return map;
+        }
+
+        private static (decimal PricePerHour, decimal TotalAmount, bool IsEstimated, string? PaymentMethod, DateTime? PaymentDate)
+            ResolveRegistrationPricing(
+                ParkingSystem.Server.Models.ParkingRegistration registration,
+                IReadOnlyDictionary<string, decimal> priceMap,
+                DateTime now)
+        {
+            var vehicleType = registration.Vehicle?.VehicleType?.Trim() ?? "Xe máy";
+            var pricePerHour = priceMap.TryGetValue(vehicleType, out var configured) ? configured : 10000m;
+
+            var latestPayment = registration.Payments
+                .OrderByDescending(p => p.PaymentDate)
+                .FirstOrDefault();
+
+            if (registration.Status == "CheckedOut")
+            {
+                var paidTotal = registration.Payments.Sum(p => p.Amount);
+                return (pricePerHour, paidTotal, false, latestPayment?.PaymentMethod, latestPayment?.PaymentDate);
+            }
+
+            var hours = Math.Max((now - registration.CheckInTime).TotalHours, 0);
+            var estimated = Math.Round((decimal)hours * pricePerHour, 0);
+            return (pricePerHour, estimated, true, null, null);
+        }
     }
 }

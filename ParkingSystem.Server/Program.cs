@@ -2,6 +2,7 @@
 using System.Text.Json.Serialization.Metadata;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.EntityFrameworkCore;
 using ParkingSystem.Server.Components;

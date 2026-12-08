@@ -1,6 +1,7 @@
 using System.Data.SqlTypes;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.SignalR.Client;
+using ParkingSystem.Shared.DTOs;
 using ParkingSystem.Shared.Models;
 
 namespace ParkingSystem.Client.Services
@@ -193,6 +194,25 @@ namespace ParkingSystem.Client.Services
             {
                 _logger.LogError(ex, "Error getting customer details");
                 throw;
+            }
+        }
+
+        public async Task<CustomerParkingDetailsResponse> GetCustomerParkingDetailsAsync(Guid customerId)
+        {
+            EnsureConnected();
+            try
+            {
+                return await HubConnection!.InvokeAsync<CustomerParkingDetailsResponse>(
+                    "GetCustomerParkingDetails", customerId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting customer parking details");
+                return new CustomerParkingDetailsResponse
+                {
+                    Success = false,
+                    Message = $"Lỗi kết nối: {ex.Message}"
+                };
             }
         }
 

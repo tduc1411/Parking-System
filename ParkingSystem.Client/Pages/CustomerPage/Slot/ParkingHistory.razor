@@ -1,7 +1,8 @@
 ﻿@page "/parking-history"
+@attribute [Authorize(Roles = "Customer")]
 @using ParkingSystem.Shared.DTOs
 @using ParkingSystem.Client.Services
-@inject SlotService HistoryService  
+@inject SlotService HistoryService
 @inject UserService UserService
 @inject IJSRuntime JSRuntime
 @implements IDisposable
@@ -29,42 +30,59 @@
     }
 
     <!-- Thống kê -->
-    <div class="row mb-4">
-        <div class="col-md-4">
-            <div class="card bg-primary text-white">
+    <div class="row g-3 mb-4">
+        <div class="col-md-3 col-6">
+            <div class="card bg-primary text-white h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
                             <h6 class="card-title mb-0">Tổng Số Lần</h6>
                             <h3 class="mb-0">@totalRecords</h3>
                         </div>
-                        <i class="bi bi-list-check" style="font-size: 2.5rem; opacity: 0.5;"></i>
+                        <i class="bi bi-list-check" style="font-size: 2.2rem; opacity: 0.5;"></i>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="card bg-success text-white">
+        <div class="col-md-3 col-6">
+            <div class="card bg-success text-white h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
                             <h6 class="card-title mb-0">Đang Đỗ</h6>
                             <h3 class="mb-0">@activeParking</h3>
                         </div>
-                        <i class="bi bi-car-front-fill" style="font-size: 2.5rem; opacity: 0.5;"></i>
+                        <i class="bi bi-car-front-fill" style="font-size: 2.2rem; opacity: 0.5;"></i>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="card bg-info text-white">
+        <div class="col-md-3 col-6">
+            <div class="card bg-info text-white h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
                             <h6 class="card-title mb-0">Đã Hoàn Thành</h6>
                             <h3 class="mb-0">@completedRecords</h3>
                         </div>
-                        <i class="bi bi-check-circle-fill" style="font-size: 2.5rem; opacity: 0.5;"></i>
+                        <i class="bi bi-check-circle-fill" style="font-size: 2.2rem; opacity: 0.5;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card bg-warning text-dark h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-title mb-0">Tổng Chi Tiêu</h6>
+                            <h4 class="mb-0">@totalSpent.ToString("N0") đ</h4>
+                            @if (estimatedCurrentFee > 0)
+                            {
+                                <small>Tạm tính hiện tại: @estimatedCurrentFee.ToString("N0") đ</small>
+                            }
+                        </div>
+                        <i class="bi bi-cash-coin" style="font-size: 2.2rem; opacity: 0.5;"></i>
                     </div>
                 </div>
             </div>
@@ -75,7 +93,7 @@
     <div class="card mb-4">
         <div class="card-body">
             <div class="row g-3">
-                <div class="col-md-4">
+                <div class="col-md-2">
                     <label class="form-label">Trạng thái</label>
                     <select class="form-select" @bind="StatusFilter">
                         <option value="All">Tất cả</option>
@@ -83,13 +101,24 @@
                         <option value="CheckedOut">Đã hoàn thành</option>
                     </select>
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label">Tìm kiếm</label>
                     <input type="text" class="form-control" placeholder="Biển số xe hoặc mã chỗ đỗ..." @bind="searchText" />
                 </div>
-                <div class="col-md-4 d-flex align-items-end">
-                    <button class="btn btn-primary w-100" @onclick="ApplyFilter">
+                <div class="col-md-2">
+                    <label class="form-label">Từ ngày</label>
+                    <input type="date" class="form-control" @bind="fromDate" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Đến ngày</label>
+                    <input type="date" class="form-control" @bind="toDate" />
+                </div>
+                <div class="col-md-3 d-flex align-items-end gap-2">
+                    <button class="btn btn-primary flex-grow-1" @onclick="ApplyFilter">
                         <i class="bi bi-funnel"></i> Áp dụng
+                    </button>
+                    <button class="btn btn-outline-secondary" @onclick="ResetFilters" title="Xóa bộ lọc">
+                        <i class="bi bi-x-lg"></i>
                     </button>
                 </div>
             </div>
@@ -110,7 +139,7 @@
         <div class="text-center py-5">
             <i class="bi bi-inbox" style="font-size: 3rem; color: #ccc;"></i>
             <p class="text-muted mt-3">
-                @if (string.IsNullOrEmpty(searchText) && statusFilter == "All")
+                @if (string.IsNullOrEmpty(searchText) && statusFilter == "All" && !fromDate.HasValue && !toDate.HasValue)
                 {
                     <span>Bạn chưa có lịch sử đăng ký nào</span>
                 }
@@ -127,15 +156,18 @@
         <div class="card">
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover mb-0">
+                    <table class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
                                 <th>Biển Số Xe</th>
                                 <th>Loại Xe</th>
                                 <th>Chỗ Đỗ</th>
-                                <th>Thời Gian Vào</th>
-                                <th>Thời Gian Ra</th>
+                                <th>Check-in</th>
+                                <th>Check-out</th>
                                 <th>Thời Lượng</th>
+                                <th class="text-end">Đơn Giá/Giờ</th>
+                                <th class="text-end">Tiền Đỗ Xe</th>
+                                <th>Thanh Toán</th>
                                 <th>Nhân Viên</th>
                                 <th>Trạng Thái</th>
                             </tr>
@@ -143,7 +175,9 @@
                         <tbody>
                             @foreach (var history in filteredHistories)
                             {
-                                <tr class="@(history.IsActive ? "table-success" : "")">
+                                <tr class="@(history.IsActive ? "table-success" : "")"
+                                    style="cursor: pointer;"
+                                    @onclick="() => selectedHistory = history">
                                     <td>
                                         <strong>
                                             <i class="bi bi-credit-card-2-front text-primary"></i>
@@ -158,12 +192,12 @@
                                         <span class="badge bg-primary">@history.SlotCode</span>
                                     </td>
                                     <td>
-                                        <small>@history.CheckInTime.ToString("dd/MM/yyyy HH:mm")</small>
+                                        <small>@history.CheckInTime.ToString("dd/MM/yyyy HH:mm:ss")</small>
                                     </td>
                                     <td>
                                         @if (history.CheckOutTime.HasValue)
                                         {
-                                            <small>@history.CheckOutTime.Value.ToString("dd/MM/yyyy HH:mm")</small>
+                                            <small>@history.CheckOutTime.Value.ToString("dd/MM/yyyy HH:mm:ss")</small>
                                         }
                                         else
                                         {
@@ -171,7 +205,31 @@
                                         }
                                     </td>
                                     <td>
-                                        <span class="badge bg-info">@history.Duration</span>
+                                        <span class="badge bg-info text-dark">@history.Duration</span>
+                                    </td>
+                                    <td class="text-end">
+                                        <small>@history.PricePerHour.ToString("N0") đ</small>
+                                    </td>
+                                    <td class="text-end">
+                                        <strong>@history.TotalAmount.ToString("N0") đ</strong>
+                                        @if (history.IsEstimated)
+                                        {
+                                            <div><span class="badge bg-warning text-dark">Tạm tính</span></div>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (!string.IsNullOrEmpty(history.PaymentMethod))
+                                        {
+                                            <div><span class="badge bg-secondary">@history.PaymentMethod</span></div>
+                                            @if (history.PaymentDate.HasValue)
+                                            {
+                                                <small class="text-muted">@history.PaymentDate.Value.ToString("dd/MM HH:mm")</small>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">-</span>
+                                        }
                                     </td>
                                     <td>
                                         @if (!string.IsNullOrEmpty(history.StaffName))
@@ -201,6 +259,63 @@
     }
 </div>
 
+@if (selectedHistory != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title"><i class="bi bi-receipt"></i> Chi Tiết Lượt Đỗ Xe</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="() => selectedHistory = null"></button>
+                </div>
+                <div class="modal-body">
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Biển số / Loại xe</span>
+                            <strong>@selectedHistory.PlateNumber (@selectedHistory.VehicleType)</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Vị trí đỗ</span>
+                            <strong>@selectedHistory.SlotCode</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Giờ Check-in</span>
+                            <strong>@selectedHistory.CheckInTime.ToString("dd/MM/yyyy HH:mm:ss")</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Giờ Check-out</span>
+                            <strong>@(selectedHistory.CheckOutTime?.ToString("dd/MM/yyyy HH:mm:ss") ?? "Đang trong bãi")</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Thời lượng</span>
+                            <strong>@selectedHistory.Duration</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Đơn giá/giờ</span>
+                            <strong>@selectedHistory.PricePerHour.ToString("N0") đ</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>@(selectedHistory.IsEstimated ? "Phí tạm tính" : "Tổng tiền đã trả")</span>
+                            <strong class="text-primary fs-5">@selectedHistory.TotalAmount.ToString("N0") đ</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Thanh toán</span>
+                            <strong>@(selectedHistory.PaymentMethod ?? "Chưa thanh toán")</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Nhân viên xử lý</span>
+                            <strong>@(selectedHistory.StaffName ?? "-")</strong>
+                        </li>
+                    </ul>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="() => selectedHistory = null">Đóng</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 <style>
     h3 {
         font-weight: 700;
@@ -224,18 +339,6 @@
         margin-bottom: 1.5rem;
     }
 
-    .card.bg-primary,
-    .card.bg-success,
-    .card.bg-info {
-        animation: fadeInUp 0.6s ease-in-out;
-        transition: all 0.3s ease;
-    }
-
-    .card.bg-primary:hover,
-    .card.bg-success:hover,
-    .card.bg-info:hover {
-        transform: translateY(-5px) scale(1.02);
-    }
     .table thead th {
         font-weight: 600;
         text-transform: uppercase;
@@ -245,35 +348,14 @@
         border-bottom: 2px solid #E5E7EB;
     }
 
-    .table tbody tr {
-        transition: all 0.2s ease;
-    }
-
-    .table tbody tr:hover {
-        background-color: #F9FAFB;
-        transform: translateX(5px);
-    }
-
     .table tbody tr.table-success {
         background-color: #D1FAE5;
     }
 
-    .table tbody tr.table-success:hover {
-        background-color: #A7F3D0;
-    }
-
     .badge {
         font-weight: 600;
-        padding: 0.5rem 0.75rem;
+        padding: 0.4rem 0.65rem;
         font-size: 0.8rem;
-    }
-
-    .btn {
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-
-    .btn:active {
-        transform: scale(0.97);
     }
 </style>
 
@@ -283,15 +365,20 @@
     private bool isLoading = true;
     private string errorMessage = string.Empty;
     private Guid currentCustomerId;
+    private ParkingHistoryDto? selectedHistory;
 
     // Statistics
     private int totalRecords = 0;
     private int activeParking = 0;
     private int completedRecords = 0;
+    private decimal totalSpent = 0;
+    private decimal estimatedCurrentFee = 0;
 
     // Filter
     private string statusFilter = "All";
     private string searchText = string.Empty;
+    private DateTime? fromDate;
+    private DateTime? toDate;
 
     private string StatusFilter
     {
@@ -310,7 +397,6 @@
     {
         currentCustomerId = await UserService.GetCurrentUserId();
 
-        // Subscribe to real-time events
         HistoryService.OnNewCheckIn += HandleNewCheckIn;
         HistoryService.OnCheckOut += HandleCheckOut;
 
@@ -332,6 +418,8 @@
                 totalRecords = response.TotalRecords;
                 activeParking = response.ActiveParking;
                 completedRecords = totalRecords - activeParking;
+                totalSpent = response.TotalSpent;
+                estimatedCurrentFee = response.EstimatedCurrentFee;
 
                 ApplyFilter();
             }
@@ -343,7 +431,6 @@
         catch (Exception ex)
         {
             errorMessage = $"Không thể tải lịch sử: {ex.Message}";
-            Console.WriteLine($"[LoadHistory Error] {ex}");
         }
         finally
         {
@@ -356,11 +443,15 @@
         filteredHistories = histories
             .Where(h =>
             {
-                // Status filter
                 if (statusFilter != "All" && h.Status != statusFilter)
                     return false;
 
-                // Search filter
+                if (fromDate.HasValue && h.CheckInTime.Date < fromDate.Value.Date)
+                    return false;
+
+                if (toDate.HasValue && h.CheckInTime.Date > toDate.Value.Date)
+                    return false;
+
                 if (!string.IsNullOrWhiteSpace(searchText))
                 {
                     var search = searchText.ToLower();
@@ -375,6 +466,15 @@
         StateHasChanged();
     }
 
+    private void ResetFilters()
+    {
+        statusFilter = "All";
+        searchText = string.Empty;
+        fromDate = null;
+        toDate = null;
+        ApplyFilter();
+    }
+
     private async Task RefreshHistory()
     {
         await LoadHistory();
@@ -384,15 +484,7 @@
     {
         if (customerId == currentCustomerId)
         {
-            await InvokeAsync(() =>
-            {
-                Console.WriteLine($"[UI] New check-in: {newHistory.PlateNumber}");
-                histories.Insert(0, newHistory);
-                totalRecords++;
-                activeParking++;
-                ApplyFilter();
-                StateHasChanged();
-            });
+            await InvokeAsync(async () => await LoadHistory());
         }
     }
 
@@ -400,20 +492,7 @@
     {
         if (customerId == currentCustomerId)
         {
-            await InvokeAsync(() =>
-            {
-                Console.WriteLine($"[UI] Check-out: {registrationId}");
-                var history = histories.FirstOrDefault(h => h.RegistrationID == registrationId);
-                if (history != null)
-                {
-                    history.Status = "CheckedOut";
-                    history.CheckOutTime = DateTime.Now;
-                    activeParking--;
-                    completedRecords++;
-                    ApplyFilter();
-                    StateHasChanged();
-                }
-            });
+            await InvokeAsync(async () => await LoadHistory());
         }
     }
 

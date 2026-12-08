@@ -21,6 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Remove="Hubs\ParkingHub.Parking.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\ParkingSystem.Shared\ParkingSystem.Shared.csproj" />
   </ItemGroup>
 

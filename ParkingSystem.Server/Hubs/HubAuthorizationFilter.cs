@@ -37,6 +37,7 @@ public class HubAuthorizationFilter : IHubFilter
             "GetAdminStatistics", "GetAllPricesAdmin", "UpsertPrice", "DeletePrice", "TogglePriceStatus",
             "CreateSlot", "BulkCreateSlots", "UpdateSlot", "DeleteSlot", "BulkDeleteSlots",
             "GetAllStaffs", "CreateStaff", "UpdateStaff", "DeleteStaff",
+            "GetShiftSchedule", "AssignStaffShift", "BulkAssignShifts", "UpdateShiftStatus", "DeleteStaffShift", "QuickUpdateStaffDefaultShift",
             "AddCustomer", "DeleteCustomer");
 
         // Admin sửa mọi khách hàng; khách chỉ sửa chính mình (kiểm tra CustomerId ở dưới)
@@ -49,11 +50,11 @@ public class HubAuthorizationFilter : IHubFilter
             "GetStaffStatistics", "CalculateParkingFee", "CheckOutWithPayment", "CheckOut",
             "CheckCustomerByPhone", "StaffRegisterParking", "RegisterParking", "UpdateSlotStatus",
             "NotifyNewCheckIn", "NotifyCheckOut", "GetAllSlots", "GetSlotsByArea", "GetParkingOverview",
-            "GetSlotById");
+            "GetSlotById", "GetMyShifts", "CheckInShift", "CheckOutShift");
 
         // Admin + Staff + Customer (khách chỉ được thao tác trên dữ liệu của mình)
         Set(new[] { Admin, Staff, Customer },
-            "GetCustomerById", "GetCustomerWithFullDetails", "GetMyVehicles", "AddVehicle", "UpdateVehicle",
+            "GetCustomerById", "GetCustomerWithFullDetails", "GetCustomerParkingDetails", "GetMyVehicles", "AddVehicle", "UpdateVehicle",
             "DeleteVehicle", "GetVehicleDetails", "GetCustomerParkingHistory", "GetReportDetail",
             "AddReportComment");
 
@@ -62,7 +63,7 @@ public class HubAuthorizationFilter : IHubFilter
 
         // Chỉ Customer
         Set(new[] { Customer },
-            "ChangePassword", "CreateReport", "RateReport", "RegisterParkingCustomer", "GetSlotsByAreaForCustomer");
+            "ChangePassword", "CreateReport", "RateReport", "RegisterParkingCustomer", "GetSlotsByAreaForCustomer", "GetParkingOverviewForCustomer");
 
         return d;
     }

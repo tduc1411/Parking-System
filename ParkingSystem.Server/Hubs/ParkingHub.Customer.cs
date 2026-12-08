@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using ParkingSystem.Server.Models;
+using ParkingSystem.Shared.DTOs;
 namespace ParkingSystem.Server.Hubs
 {
     public partial class ParkingHub 
@@ -305,6 +306,117 @@ namespace ParkingSystem.Server.Hubs
             {
                 _logger.LogError(ex, $"Error getting customer details {customerId}");
                 throw new HubException("Không thể lấy thông tin chi tiết khách hàng");
+            }
+        }
+
+        public async Task<CustomerParkingDetailsResponse> GetCustomerParkingDetails(Guid customerId)
+        {
+            try
+            {
+                var customer = await _context.Customers
+                    .AsNoTracking()
+                    .Where(c => !c.IsDeleted && c.CustomerId == customerId)
+                    .Include(c => c.Vehicles)
+                    .FirstOrDefaultAsync();
+
+                if (customer == null)
+                {
+                    return new CustomerParkingDetailsResponse
+                    {
+                        Success = false,
+                        Message = "Không tìm thấy khách hàng"
+                    };
+                }
+
+                var now = DateTime.Now;
+                var priceMap = await GetActivePriceMapAsync();
+
+                var registrations = await _context.ParkingRegistrations
+                    .AsNoTracking()
+                    .Include(pr => pr.Vehicle)
+                    .Include(pr => pr.Slot)
+                    .Include(pr => pr.Staff)
+                    .Include(pr => pr.Payments)
+                    .Where(pr => pr.Vehicle.CustomerId == customerId)
+                    .OrderByDescending(pr => pr.CheckInTime)
+                    .ToListAsync();
+
+                var records = registrations.Select(pr =>
+                {
+                    var (pricePerHour, totalAmount, isEstimated, paymentMethod, paymentDate) =
+                        ResolveRegistrationPricing(pr, priceMap, now);
+
+                    return new CustomerParkingRecordDto
+                    {
+                        RegistrationId = pr.RegistrationId,
+                        VehicleId = pr.VehicleId ?? Guid.Empty,
+                        PlateNumber = pr.Vehicle.PlateNumber,
+                        VehicleType = pr.Vehicle.VehicleType ?? "N/A",
+                        SlotId = pr.SlotId,
+                        SlotCode = pr.Slot.SlotCode,
+                        CheckInTime = pr.CheckInTime,
+                        CheckOutTime = pr.CheckOutTime,
+                        Status = pr.Status,
+                        StaffName = pr.Staff != null ? pr.Staff.FullName : null,
+                        PricePerHour = pricePerHour,
+                        TotalAmount = totalAmount,
+                        IsEstimated = isEstimated,
+                        PaymentMethod = paymentMethod,
+                        PaymentDate = paymentDate
+                    };
+                }).ToList();
+
+                var recordsByVehicle = records
+                    .GroupBy(r => r.VehicleId)
+                    .ToDictionary(g => g.Key, g => g.ToList());
+
+                var vehicleSummaries = customer.Vehicles
+                    .OrderBy(v => v.PlateNumber)
+                    .Select(v =>
+                    {
+                        recordsByVehicle.TryGetValue(v.VehicleId, out var vRecords);
+                        vRecords ??= new List<CustomerParkingRecordDto>();
+                        var active = vRecords.FirstOrDefault(r => r.IsActive);
+
+                        return new CustomerVehicleSummaryDto
+                        {
+                            VehicleId = v.VehicleId,
+                            PlateNumber = v.PlateNumber,
+                            VehicleType = v.VehicleType ?? "N/A",
+                            TotalTrips = vRecords.Count,
+                            IsCurrentlyParked = active != null,
+                            CurrentSlotCode = active?.SlotCode,
+                            TotalSpent = vRecords.Where(r => !r.IsEstimated).Sum(r => r.TotalAmount)
+                        };
+                    })
+                    .ToList();
+
+                return new CustomerParkingDetailsResponse
+                {
+                    Success = true,
+                    Message = "Lấy chi tiết đỗ xe thành công",
+                    CustomerId = customer.CustomerId,
+                    FullName = customer.FullName,
+                    Phone = customer.Phone,
+                    Email = customer.Email,
+                    TotalVehicles = vehicleSummaries.Count,
+                    TotalRegistrations = records.Count,
+                    ActiveParkingCount = records.Count(r => r.IsActive),
+                    CompletedCount = records.Count(r => !r.IsActive),
+                    TotalPaidAmount = records.Where(r => !r.IsEstimated).Sum(r => r.TotalAmount),
+                    CurrentEstimatedAmount = records.Where(r => r.IsEstimated).Sum(r => r.TotalAmount),
+                    Vehicles = vehicleSummaries,
+                    Records = records
+                };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting detailed parking info for customer {CustomerId}", customerId);
+                return new CustomerParkingDetailsResponse
+                {
+                    Success = false,
+                    Message = $"Không thể tải chi tiết đỗ xe: {ex.Message}"
+                };
             }
         }
         // Lấy tất cả xe của customer

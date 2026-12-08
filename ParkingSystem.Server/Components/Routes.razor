@@ -1,10 +1,6 @@
 ﻿@using Microsoft.AspNetCore.Components.Routing
-@* 1. Thêm dòng này để Router nhận biết được project Client *@
-@using ParkingSystem.Client
 
-@* 2. Bổ sung thuộc tính AdditionalAssemblies và thêm dấu @ vào trước các typeof *@
-<Router AppAssembly="@typeof(Program).Assembly"
-        AdditionalAssemblies="new[] { typeof(ParkingSystem.Client._Imports).Assembly }">
+<Router AppAssembly="@typeof(Program).Assembly">
     <Found Context="routeData">
         <RouteView RouteData="@routeData" DefaultLayout="@typeof(Layout.MainLayout)" />
         <FocusOnNavigate RouteData="@routeData" Selector="h1" />

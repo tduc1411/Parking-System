@@ -1,0 +1,469 @@
+@page "/staff/my-shifts"
+@attribute [Authorize(Roles = "Staff")]
+@using ParkingSystem.Shared.DTOs
+@using ParkingSystem.Client.Services
+@inject IStaffManagementService StaffService
+@inject UserService UserService
+@implements IDisposable
+
+<PageTitle>Ca Trực Của Tôi</PageTitle>
+
+<div class="container-fluid">
+    <div class="row mb-4 align-items-center">
+        <div class="col">
+            <h3><i class="bi bi-calendar-check-fill text-primary"></i> Ca Trực Của Tôi</h3>
+            <p class="text-muted mb-0">
+                Ca hệ thống hiện tại: <span class="badge bg-warning text-dark">@currentActiveShift</span>
+                @if (!string.IsNullOrEmpty(defaultShift))
+                {
+                    <span class="ms-2">| Ca mặc định: <span class="badge bg-info text-dark">@defaultShift</span></span>
+                }
+            </p>
+        </div>
+        <div class="col-auto d-flex gap-2">
+            <button class="btn btn-outline-secondary" @onclick="() => ChangeWeek(-7)">
+                <i class="bi bi-chevron-left"></i> Tuần trước
+            </button>
+            <button class="btn btn-outline-primary" @onclick="GoToCurrentWeek">Tuần này</button>
+            <button class="btn btn-outline-secondary" @onclick="() => ChangeWeek(7)">
+                Tuần sau <i class="bi bi-chevron-right"></i>
+            </button>
+            <button class="btn btn-primary" @onclick="LoadMyShifts">
+                <i class="bi bi-arrow-clockwise"></i> Làm mới
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @errorMessage
+            <button type="button" class="btn-close" @onclick="() => errorMessage = string.Empty"></button>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(successMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @successMessage
+            <button type="button" class="btn-close" @onclick="() => successMessage = string.Empty"></button>
+        </div>
+    }
+
+    @if (isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary"></div>
+            <p class="mt-2">Đang tải ca trực...</p>
+        </div>
+    }
+    else
+    {
+        <!-- Today's Shifts Banner -->
+        <div class="card border-primary mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-clock-fill"></i> Ca Trực Hôm Nay (@DateTime.Today.ToString("dd/MM/yyyy"))</h5>
+            </div>
+            <div class="card-body">
+                @{
+                    var todayShifts = shifts.Where(s => s.WorkDate.Date == DateTime.Today).ToList();
+                }
+                @if (todayShifts.Count == 0)
+                {
+                    <p class="text-muted mb-0">Hôm nay bạn không có ca trực nào được phân công.</p>
+                }
+                else
+                {
+                    <div class="row g-3">
+                        @foreach (var sh in todayShifts)
+                        {
+                            <div class="col-md-6">
+                                <div class="border rounded p-3 h-100 d-flex flex-column justify-content-between">
+                                    <div>
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <h5 class="mb-0">Ca @sh.ShiftType (@sh.TimeRangeDisplay)</h5>
+                                            <span class="badge @GetStatusBadgeClass(sh.Status)">@GetStatusText(sh.Status)</span>
+                                        </div>
+                                        <p class="small text-muted mb-1">
+                                            Vào ca: <strong>@(sh.ActualCheckIn?.ToString("HH:mm dd/MM") ?? "Chưa vào")</strong> |
+                                            Kết ca: <strong>@(sh.ActualCheckOut?.ToString("HH:mm dd/MM") ?? "Chưa kết")</strong>
+                                        </p>
+                                        <p class="small mb-2">
+                                            Đã tiếp nhận: <strong>@sh.RegistrationsHandled lượt xe</strong> ·
+                                            Doanh thu: <strong>@sh.RevenueCollected.ToString("N0") đ</strong>
+                                        </p>
+                                        @if (!string.IsNullOrEmpty(sh.Note))
+                                        {
+                                            <p class="small text-secondary mb-2"><i class="bi bi-journal-text"></i> @sh.Note</p>
+                                        }
+                                    </div>
+                                    <div class="d-flex gap-2">
+                                        @if (sh.Status == "Scheduled")
+                                        {
+                                            @if (CanCheckIn(sh))
+                                            {
+                                                <button class="btn btn-success flex-grow-1" @onclick="() => HandleCheckIn(sh.ShiftId)" disabled="@isSubmitting">
+                                                    <i class="bi bi-box-arrow-in-right"></i> Bắt Đầu Vào Ca
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <button class="btn btn-outline-secondary flex-grow-1" disabled>
+                                                    <i class="bi bi-clock"></i> @GetCheckInHint(sh)
+                                                </button>
+                                            }
+                                        }
+                                        else if (sh.Status == "CheckedIn")
+                                        {
+                                            <button class="btn btn-warning flex-grow-1" @onclick="() => OpenCheckOutModal(sh)" disabled="@isSubmitting">
+                                                <i class="bi bi-box-arrow-right"></i> Kết Ca & Bàn Giao
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Weekly Summary -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-3 col-6">
+                <div class="card bg-light">
+                    <div class="card-body">
+                        <small class="text-muted">Tổng Ca Trong Tuần</small>
+                        <h4 class="mb-0">@shifts.Count(s => s.Status != "Cancelled")</h4>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card bg-light">
+                    <div class="card-body">
+                        <small class="text-muted">Đã Hoàn Thành</small>
+                        <h4 class="mb-0 text-success">@shifts.Count(s => s.Status == "Completed")</h4>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card bg-light">
+                    <div class="card-body">
+                        <small class="text-muted">Lượt Xe Đã Tiếp Nhận</small>
+                        <h4 class="mb-0 text-primary">@shifts.Sum(s => s.RegistrationsHandled)</h4>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card bg-light">
+                    <div class="card-body">
+                        <small class="text-muted">Doanh Thu Các Ca</small>
+                        <h4 class="mb-0 text-info">@shifts.Sum(s => s.RevenueCollected).ToString("N0") đ</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Shifts Table -->
+        <div class="card">
+            <div class="card-header bg-light">
+                <h6 class="mb-0 fw-bold">Lịch Trực Tuần (@weekStart.ToString("dd/MM") – @weekEnd.ToString("dd/MM/yyyy"))</h6>
+            </div>
+            <div class="card-body p-0">
+                @if (shifts.Count == 0)
+                {
+                    <div class="text-center py-4 text-muted">Không có lịch trực nào trong tuần này.</div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Ngày</th>
+                                    <th>Ca</th>
+                                    <th>Giờ Quy Định</th>
+                                    <th>Thực Tế</th>
+                                    <th>Trạng Thái</th>
+                                    <th>Lượt Xe</th>
+                                    <th>Doanh Thu</th>
+                                    <th>Ghi Chú</th>
+                                    <th class="text-end">Thao Tác</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var sh in shifts)
+                                {
+                                    <tr class="@(sh.WorkDate.Date == DateTime.Today ? "table-primary" : "")">
+                                        <td>@sh.WorkDate.ToString("dd/MM/yyyy")</td>
+                                        <td><span class="badge bg-info text-dark">@sh.ShiftType</span></td>
+                                        <td>@sh.TimeRangeDisplay</td>
+                                        <td>
+                                            <small>@(sh.ActualCheckIn?.ToString("HH:mm") ?? "--") - @(sh.ActualCheckOut?.ToString("HH:mm") ?? "--")</small>
+                                        </td>
+                                        <td><span class="badge @GetStatusBadgeClass(sh.Status)">@GetStatusText(sh.Status)</span></td>
+                                        <td><span class="badge bg-primary">@sh.RegistrationsHandled</span></td>
+                                        <td><strong>@sh.RevenueCollected.ToString("N0") đ</strong></td>
+                                        <td><small class="text-muted">@(sh.Note ?? "-")</small></td>
+                                        <td class="text-end">
+                                            @if (sh.Status == "Scheduled")
+                                            {
+                                                @if (CanCheckIn(sh))
+                                                {
+                                                    <button class="btn btn-sm btn-success" @onclick="() => HandleCheckIn(sh.ShiftId)" disabled="@isSubmitting">
+                                                        Vào ca
+                                                    </button>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-light text-muted border">@GetCheckInHint(sh)</span>
+                                                }
+                                            }
+                                            else if (sh.Status == "CheckedIn")
+                                            {
+                                                <button class="btn btn-sm btn-warning" @onclick="() => OpenCheckOutModal(sh)" disabled="@isSubmitting">
+                                                    Kết ca
+                                                </button>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Check-out Handover Modal -->
+@if (checkOutTarget != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-warning">
+                    <h5 class="modal-title">Kết Ca & Bàn Giao (@checkOutTarget.ShiftType - @checkOutTarget.WorkDate.ToString("dd/MM"))</h5>
+                    <button type="button" class="btn-close" @onclick="() => checkOutTarget = null"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Lượt xe đã xử lý: <strong>@checkOutTarget.RegistrationsHandled</strong> | Doanh thu: <strong>@checkOutTarget.RevenueCollected.ToString("N0") đ</strong></p>
+                    <label class="form-label fw-bold">Ghi chú bàn giao ca (tùy chọn)</label>
+                    <textarea class="form-control" rows="3" @bind="handoverNote" placeholder="VD: Bàn giao 5 xe đang gửi, tiền mặt đã đối soát..."></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="() => checkOutTarget = null">Hủy</button>
+                    <button type="button" class="btn btn-warning" @onclick="ConfirmCheckOut" disabled="@isSubmitting">
+                        Xác Nhận Kết Ca
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private Guid currentStaffId;
+    private DateTime weekStart;
+    private DateTime weekEnd;
+    private string currentActiveShift = string.Empty;
+    private string? defaultShift;
+    private List<StaffShiftDto> shifts = new();
+
+    private bool isLoading = true;
+    private bool isSubmitting;
+    private string errorMessage = string.Empty;
+    private string successMessage = string.Empty;
+
+    private StaffShiftDto? checkOutTarget;
+    private string? handoverNote;
+
+    protected override async Task OnInitializedAsync()
+    {
+        currentStaffId = await UserService.GetCurrentUserId();
+        weekStart = GetMondayOfWeek(DateTime.Today);
+        weekEnd = weekStart.AddDays(6);
+
+        StaffService.OnShiftUpdated += HandleShiftUpdated;
+        StaffService.OnShiftDeleted += HandleShiftDeleted;
+
+        await LoadMyShifts();
+    }
+
+    private static DateTime GetMondayOfWeek(DateTime date)
+    {
+        var diff = (7 + (date.DayOfWeek - DayOfWeek.Monday)) % 7;
+        return date.AddDays(-diff).Date;
+    }
+
+    private async Task LoadMyShifts()
+    {
+        try
+        {
+            isLoading = true;
+            errorMessage = string.Empty;
+            var res = await StaffService.GetMyShifts(currentStaffId, weekStart, weekEnd);
+            if (res.Success)
+            {
+                currentActiveShift = res.CurrentActiveShiftType;
+                defaultShift = res.DefaultShift;
+                shifts = res.Shifts;
+            }
+            else
+            {
+                errorMessage = res.Message;
+            }
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task ChangeWeek(int days)
+    {
+        weekStart = weekStart.AddDays(days);
+        weekEnd = weekStart.AddDays(6);
+        await LoadMyShifts();
+    }
+
+    private async Task GoToCurrentWeek()
+    {
+        weekStart = GetMondayOfWeek(DateTime.Today);
+        weekEnd = weekStart.AddDays(6);
+        await LoadMyShifts();
+    }
+
+    private async Task HandleCheckIn(Guid shiftId)
+    {
+        isSubmitting = true;
+        errorMessage = string.Empty;
+        try
+        {
+            var res = await StaffService.CheckInShift(shiftId, currentStaffId);
+            if (res.Success)
+            {
+                successMessage = res.Message;
+                await LoadMyShifts();
+            }
+            else
+            {
+                errorMessage = res.Message;
+            }
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private void OpenCheckOutModal(StaffShiftDto sh)
+    {
+        checkOutTarget = sh;
+        handoverNote = null;
+    }
+
+    private async Task ConfirmCheckOut()
+    {
+        if (checkOutTarget == null) return;
+        isSubmitting = true;
+        errorMessage = string.Empty;
+        try
+        {
+            var res = await StaffService.CheckOutShift(checkOutTarget.ShiftId, currentStaffId, handoverNote);
+            if (res.Success)
+            {
+                successMessage = res.Message;
+                checkOutTarget = null;
+                await LoadMyShifts();
+            }
+            else
+            {
+                errorMessage = res.Message;
+            }
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private async void HandleShiftUpdated(StaffShiftDto updated)
+    {
+        if (updated.StaffId != currentStaffId) return;
+        if (updated.WorkDate.Date < weekStart.Date || updated.WorkDate.Date > weekEnd.Date) return;
+
+        await InvokeAsync(() =>
+        {
+            var idx = shifts.FindIndex(s => s.ShiftId == updated.ShiftId);
+            if (idx >= 0) shifts[idx] = updated;
+            else shifts.Add(updated);
+            StateHasChanged();
+        });
+    }
+
+    private async void HandleShiftDeleted(Guid shiftId)
+    {
+        await InvokeAsync(() =>
+        {
+            shifts.RemoveAll(s => s.ShiftId == shiftId);
+            StateHasChanged();
+        });
+    }
+
+    private static (DateTime Start, DateTime End) GetShiftWindow(StaffShiftDto sh)
+    {
+        var date = sh.WorkDate.Date;
+        var start = date + sh.StartTime;
+        var end = sh.EndTime <= sh.StartTime ? date.AddDays(1) + sh.EndTime : date + sh.EndTime;
+        return (start, end);
+    }
+
+    private static bool CanCheckIn(StaffShiftDto sh)
+    {
+        if (sh.Status != "Scheduled") return false;
+        var (start, end) = GetShiftWindow(sh);
+        var now = DateTime.Now;
+        return now >= start.AddMinutes(-15) && now <= end;
+    }
+
+    private static string GetCheckInHint(StaffShiftDto sh)
+    {
+        var (start, end) = GetShiftWindow(sh);
+        var earliest = start.AddMinutes(-15);
+        var now = DateTime.Now;
+        if (now < earliest)
+        {
+            return earliest.Date == DateTime.Today
+                ? $"Mở vào ca lúc {earliest:HH:mm}"
+                : $"Mở lúc {earliest:HH:mm dd/MM}";
+        }
+        return now > end ? "Đã quá giờ ca" : "Chưa mở";
+    }
+
+    private static string GetStatusText(string status) => status switch
+    {
+        "Scheduled" => "Đã lên lịch",
+        "CheckedIn" => "Đang trực",
+        "Completed" => "Hoàn thành",
+        "Absent" => "Vắng mặt",
+        "Cancelled" => "Đã hủy",
+        _ => status
+    };
+
+    private static string GetStatusBadgeClass(string status) => status switch
+    {
+        "Scheduled" => "bg-secondary",
+        "CheckedIn" => "bg-success",
+        "Completed" => "bg-info text-dark",
+        "Absent" => "bg-danger",
+        "Cancelled" => "bg-dark",
+        _ => "bg-secondary"
+    };
+
+    public void Dispose()
+    {
+        StaffService.OnShiftUpdated -= HandleShiftUpdated;
+        StaffService.OnShiftDeleted -= HandleShiftDeleted;
+    }
+}

@@ -1,4 +1,5 @@
 @page "/slots"
+@attribute [Authorize(Roles = "Customer")]
 @using ParkingSystem.Shared.Models
 @using ParkingSystem.Shared.DTOs
 @using ParkingSystem.Client.Services
@@ -144,7 +145,7 @@
                     <div class="parking-grid">
                         @foreach (var slot in area.Slots)
                         {
-                            var isMySlot = !slot.IsAvailable && slot.CustomerId == currentCustomerId;
+                            var isMySlot = slot.IsMySlot;
                             
                             <div class="parking-slot @(slot.IsAvailable ? "available" : "occupied") @(isMySlot ? "my-slot" : "")"
                                  @onclick="() => OpenSlotModal(slot)"
@@ -204,7 +205,7 @@
 <!-- Modal Chi Tiết Slot -->
 @if (selectedSlot != null)
 {
-    var isMySlot = !selectedSlot.IsAvailable && selectedSlot.CustomerId == currentCustomerId;
+    var isMySlot = selectedSlot.IsMySlot;
     var canViewDetails = selectedSlot.IsAvailable || isMySlot;
 
     <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
@@ -371,21 +372,6 @@
                                 <i class="bi bi-check-lg"></i>
                                 <span>Đăng Ký</span>
                             }
-                        </button>
-                    }
-                    else if (isMySlot)
-                    {
-                        <button type="button" class="btn btn-danger" @onclick="HandleCheckOut" disabled="@isSubmitting">
-                            @if (isSubmitting)
-                            {
-                                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                                <span>Đang xử lý...</span>
-                            }
-                            @* else
-                            {
-                                <i class="bi bi-box-arrow-right"></i>
-                                <span>Check Out</span>
-                            } *@
                         </button>
                     }
                 </div>
@@ -675,13 +661,13 @@
 </style>
 
 @code {
-    private List<ParkingAreaDto> parkingAreas = new();
+    private List<CustomerParkingAreaDto> parkingAreas = new();
     private ParkingOverviewDto? overview;
     private bool isLoading = true;
     private string errorMessage = string.Empty;
 
     // Modal state
-    private ParkingSlotDto? selectedSlot = null;
+    private CustomerParkingSlotDto? selectedSlot = null;
     private string registrationError = string.Empty;
     private bool isSubmitting = false;
     private bool isLoadingVehicles = false;
@@ -705,8 +691,8 @@
             isLoading = true;
             errorMessage = string.Empty;
 
-            var overviewTask = SlotService.GetParkingOverviewAsync();
-            var areasTask = SlotService.GetSlotsByAreaAsync();
+            var overviewTask = SlotService.GetParkingOverviewForCustomerAsync();
+            var areasTask = SlotService.GetSlotsByAreaForCustomerAsync(currentCustomerId);
 
             await Task.WhenAll(overviewTask, areasTask);
 
@@ -751,13 +737,13 @@
         await ShowToast("Đã làm mới danh sách chỗ đỗ");
     }
 
-    private async Task OpenSlotModal(ParkingSlotDto slot)
+    private async Task OpenSlotModal(CustomerParkingSlotDto slot)
     {
         selectedSlot = slot;
         selectedVehicle = null;
         registrationError = string.Empty;
         
-        var isMySlot = !slot.IsAvailable && slot.CustomerId == currentCustomerId;
+        var isMySlot = slot.IsMySlot;
         
         Console.WriteLine($"[OpenSlotModal] Slot: {slot.SlotCode}, IsAvailable: {slot.IsAvailable}, IsMySlot: {isMySlot}");
         
