@@ -1,4 +1,4 @@
-﻿// Thêm vào ParkingHub.cs (partial class)
+// Thêm vào ParkingHub.cs (partial class)
 
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -165,6 +165,9 @@ namespace ParkingSystem.Server.Hubs
                     };
                 }
 
+                var checkOutTime = DateTime.Now;
+                var (collectedByStaffId, shiftId) = await ResolvePaymentCollectorAsync(checkOutTime);
+
                 // Đóng registration nguyên tử để tránh check-out/thu tiền trùng
                 var closed = await _context.ParkingRegistrations
                     .Where(r => r.RegistrationId == request.RegistrationId && r.Status != "CheckedOut")
@@ -179,7 +182,6 @@ namespace ParkingSystem.Server.Hubs
                 }
 
                 // 2. Cập nhật registration
-                var checkOutTime = DateTime.Now;
                 // Số tiền do server tính, bỏ qua PaymentAmount từ client
                 var (_, serverAmount) = await ComputeFeeAsync(registration, checkOutTime);
                 registration.CheckOutTime = checkOutTime;
@@ -198,7 +200,9 @@ namespace ParkingSystem.Server.Hubs
                     RegistrationId = registration.RegistrationId,
                     Amount = serverAmount,
                     PaymentMethod = request.PaymentMethod,
-                    PaymentDate = checkOutTime
+                    PaymentDate = checkOutTime,
+                    CollectedByStaffId = collectedByStaffId,
+                    ShiftId = shiftId
                 };
 
                 _context.Payments.Add(payment);
@@ -234,8 +238,19 @@ namespace ParkingSystem.Server.Hubs
                     //IsAvailable = true 
                 };
                 await Clients.All.SendAsync("OnSlotUpdated", updatedSlot);
+                await NotifyShiftRevenueUpdatedSafelyAsync(collectedByStaffId, shiftId);
 
                 return response;
+            }
+            catch (HubException ex)
+            {
+                await transaction.RollbackAsync();
+                _logger.LogWarning(ex, "Không thể thu tiền trong ca hiện tại");
+                return new CheckOutWithPaymentResponse
+                {
+                    Success = false,
+                    Message = ex.Message
+                };
             }
             catch (Exception ex)
             {

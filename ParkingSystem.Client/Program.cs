@@ -45,6 +45,7 @@ builder.Services.AddSingleton<ISignalRConnectionService, SignalRConnectionServic
 builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddScoped<SlotService>();
+builder.Services.AddScoped<StaffDashboardService>();
 // ============================
 // Build Host
 // ============================

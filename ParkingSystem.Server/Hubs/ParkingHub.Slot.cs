@@ -1037,6 +1037,9 @@ namespace ParkingSystem.Server.Hubs
                     };
                 }
 
+                var checkOutTime = DateTime.Now;
+                var (collectedByStaffId, shiftId) = await ResolvePaymentCollectorAsync(checkOutTime);
+
                 // Đóng registration nguyên tử để tránh check-out trùng
                 var closed = await _context.ParkingRegistrations
                     .Where(r => r.RegistrationId == request.RegistrationId && r.Status != "CheckedOut")
@@ -1051,7 +1054,7 @@ namespace ParkingSystem.Server.Hubs
                 }
 
                 // 2. Cập nhật registration
-                registration.CheckOutTime = DateTime.Now;
+                registration.CheckOutTime = checkOutTime;
                 registration.Status = "CheckedOut";
 
                 // 3. Cập nhật slot status
@@ -1072,7 +1075,9 @@ namespace ParkingSystem.Server.Hubs
                         RegistrationId = registration.RegistrationId,
                         Amount = fee,
                         PaymentMethod = request.PaymentMethod ?? "Cash",
-                        PaymentDate = DateTime.Now
+                        PaymentDate = checkOutTime,
+                        CollectedByStaffId = collectedByStaffId,
+                        ShiftId = shiftId
                     };
                     _context.Payments.Add(payment);
                 }
@@ -1095,8 +1100,19 @@ namespace ParkingSystem.Server.Hubs
 
                 // Broadcast to all clients
                 await Clients.All.SendAsync("OnSlotCheckedOut", slotId);
+                await NotifyShiftRevenueUpdatedSafelyAsync(collectedByStaffId, shiftId);
 
                 return response;
+            }
+            catch (HubException ex)
+            {
+                await transaction.RollbackAsync();
+                _logger.LogWarning(ex, "Không thể thu tiền trong ca hiện tại");
+                return new CheckOutResponse
+                {
+                    Success = false,
+                    Message = ex.Message
+                };
             }
             catch (Exception ex)
             {

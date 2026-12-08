@@ -1,4 +1,14 @@
 @page "/"
+@using ParkingSystem.Client.Services
+@using ParkingSystem.Shared.DTOs
+@using ParkingSystem.Shared.Models
+@inject StaffDashboardService DashboardService
+@inject UserService UserService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject SlotService ParkingSlotService
+@inject CustomerService CustomerService
+@inject IStaffManagementService StaffManagementService
+@implements IDisposable
 
 <PageTitle>Parking System - Hệ thống đỗ xe thông minh</PageTitle>
 
@@ -198,36 +208,67 @@
             }
             else if (context.User.IsInRole("Staff"))
             {
-                <div class="row g-4 mb-5">
-                    <div class="col-md-3">
-                        <div class="stats-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
-                            <i class="bi bi-people-fill" style="font-size: 2.5rem;"></i>
-                            <div class="stats-number">128</div>
-                            <div>Khách hàng</div>
-                        </div>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h5 class="mb-1">Tổng quan bãi đỗ</h5>
+                        <small class="text-muted">Số liệu được lấy trực tiếp từ database</small>
                     </div>
-                    <div class="col-md-3">
-                        <div class="stats-card" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
-                            <i class="bi bi-car-front-fill" style="font-size: 2.5rem;"></i>
-                            <div class="stats-number">45</div>
-                            <div>Xe đang đỗ</div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="stats-card" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
-                            <i class="bi bi-grid-3x3-gap-fill" style="font-size: 2.5rem;"></i>
-                            <div class="stats-number">15</div>
-                            <div>Chỗ trống</div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="stats-card" style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);">
-                            <i class="bi bi-cash-coin" style="font-size: 2.5rem;"></i>
-                            <div class="stats-number">24M</div>
-                            <div>Doanh thu</div>
-                        </div>
-                    </div>
+                    <button class="btn btn-outline-primary btn-sm" @onclick="LoadDashboardAsync" disabled="@dashboardLoading">
+                        <i class="bi bi-arrow-clockwise"></i> Làm mới
+                    </button>
                 </div>
+
+                @if (dashboardLoading && staffDashboard == null)
+                {
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status"></div>
+                        <div class="text-muted mt-2">Đang tải số liệu...</div>
+                    </div>
+                }
+                else if (!string.IsNullOrWhiteSpace(dashboardError))
+                {
+                    <div class="alert alert-warning d-flex justify-content-between align-items-center" role="alert">
+                        <span>@dashboardError</span>
+                        <button class="btn btn-sm btn-outline-warning" @onclick="LoadDashboardAsync">Thử lại</button>
+                    </div>
+                }
+                else if (staffDashboard != null)
+                {
+                    <div class="row g-4 mb-2">
+                        <div class="col-md-3">
+                            <div class="stats-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                                <i class="bi bi-people-fill" style="font-size: 2.5rem;"></i>
+                                <div class="stats-number">@staffDashboard.TotalCustomers.ToString("N0")</div>
+                                <div>Khách hàng</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="stats-card" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+                                <i class="bi bi-car-front-fill" style="font-size: 2.5rem;"></i>
+                                <div class="stats-number">@staffDashboard.ParkedVehicles.ToString("N0")</div>
+                                <div>Xe đang đỗ</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="stats-card" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
+                                <i class="bi bi-grid-3x3-gap-fill" style="font-size: 2.5rem;"></i>
+                                <div class="stats-number">@staffDashboard.AvailableSlots.ToString("N0")</div>
+                                <div>Chỗ trống</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="stats-card" style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);">
+                                <i class="bi bi-cash-coin" style="font-size: 2.5rem;"></i>
+                                <div class="stats-number" style="font-size: 2rem;">@staffDashboard.CurrentShiftRevenue.ToString("N0") đ</div>
+                                <div>Doanh thu ca hiện tại</div>
+                                <small class="d-block mt-1">@(staffDashboard.HasActiveShift ? $"Ca {staffDashboard.CurrentShiftType}" : "Chưa vào ca")</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-end text-muted small mb-4">
+                        Cập nhật lúc: @dashboardLastUpdated?.ToString("HH:mm:ss dd/MM/yyyy")
+                    </div>
+                }
 
                 <div class="row g-4 mb-5">
                     <div class="col-md-3">
@@ -404,7 +445,7 @@
             @* CTA Section *@
             <div class="text-center py-5 mb-5" style="background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%); border-radius: 20px;">
                 <h2 class="fw-bold mb-4">Sẵn sàng bắt đầu?</h2>
-                <p class="text-muted mb-4 fs-5">Tham gia cùng hàng nghìn người dùng đã tin tưởng</p>
+                <p class="text-muted mb-4 fs-5">Trải nghiệm giải pháp quản lý bãi đỗ xe hiện đại, nhanh chóng và an toàn</p>
                 <a href="/register" class="btn btn-gradient btn-lg px-5">
                     <i class="bi bi-rocket-takeoff"></i> Đăng ký miễn phí
                 </a>
@@ -412,3 +453,120 @@
         </div>
     </NotAuthorized>
 </AuthorizeView>
+
+@code {
+    private StaffHomeDashboardDto? staffDashboard;
+    private bool dashboardLoading;
+    private bool isStaffDashboard;
+    private string? dashboardError;
+    private DateTime? dashboardLastUpdated;
+    private readonly SemaphoreSlim dashboardLoadLock = new(1, 1);
+    private Guid currentStaffId;
+    private bool componentDisposed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        if (!authState.User.IsInRole("Staff"))
+            return;
+
+        isStaffDashboard = true;
+        try
+        {
+            currentStaffId = await UserService.GetCurrentUserId();
+
+            // Đảm bảo StaffManagementService đã đăng ký lắng nghe sự kiện cập nhật ca.
+            await StaffManagementService.GetMyShifts(
+                currentStaffId, DateTime.Today, DateTime.Today);
+
+            ParkingSlotService.OnSlotCheckedOut += HandleParkingChanged;
+            ParkingSlotService.OnNewCheckIn += HandleNewCheckIn;
+            ParkingSlotService.OnParkingRegistered += HandleParkingRegistered;
+            ParkingSlotService.OnSlotUpdated += HandleSlotUpdated;
+            ParkingSlotService.OnSlotCreated += HandleSlotCreated;
+            ParkingSlotService.OnSlotsBulkCreated += HandleSlotsBulkCreated;
+            ParkingSlotService.OnSlotDeleted += HandleSlotDeleted;
+
+            CustomerService.OnCustomerAdded += HandleCustomerChanged;
+            CustomerService.OnCustomerUpdated += HandleCustomerChanged;
+            CustomerService.OnCustomerDeleted += HandleCustomerDeleted;
+
+            StaffManagementService.OnShiftUpdated += HandleShiftUpdated;
+            StaffManagementService.OnShiftDeleted += HandleShiftDeleted;
+
+            await LoadDashboardAsync();
+        }
+        catch (Exception ex)
+        {
+            dashboardError = $"Không thể tải thống kê: {ex.Message}";
+        }
+    }
+
+    private async Task LoadDashboardAsync()
+    {
+        if (!isStaffDashboard || componentDisposed)
+            return;
+
+        await dashboardLoadLock.WaitAsync();
+        try
+        {
+            if (componentDisposed)
+                return;
+
+            dashboardLoading = true;
+            dashboardError = null;
+            await InvokeAsync(StateHasChanged);
+
+            staffDashboard = await DashboardService.GetStatisticsAsync();
+            dashboardLastUpdated = DateTime.Now;
+        }
+        catch (Exception ex)
+        {
+            dashboardError = $"Không tải được số liệu từ máy chủ: {ex.Message}";
+        }
+        finally
+        {
+            dashboardLoading = false;
+            dashboardLoadLock.Release();
+            if (!componentDisposed)
+                await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void QueueDashboardRefresh()
+    {
+        if (!componentDisposed)
+            _ = InvokeAsync(LoadDashboardAsync);
+    }
+
+    private void HandleParkingChanged(Guid _) => QueueDashboardRefresh();
+    private void HandleNewCheckIn(Guid _, ParkingHistoryDto __) => QueueDashboardRefresh();
+    private void HandleParkingRegistered(RegisterParkingResponse _) => QueueDashboardRefresh();
+    private void HandleSlotUpdated(ParkingSlotDto _) => QueueDashboardRefresh();
+    private void HandleSlotCreated(SlotManagementDto _) => QueueDashboardRefresh();
+    private void HandleSlotsBulkCreated(List<SlotManagementDto> _) => QueueDashboardRefresh();
+    private void HandleSlotDeleted(Guid _) => QueueDashboardRefresh();
+    private Task HandleCustomerChanged(Customer _) => InvokeAsync(LoadDashboardAsync);
+    private Task HandleCustomerDeleted(Guid _) => InvokeAsync(LoadDashboardAsync);
+    private void HandleShiftUpdated(StaffShiftDto _) => QueueDashboardRefresh();
+    private void HandleShiftDeleted(Guid _) => QueueDashboardRefresh();
+
+    public void Dispose()
+    {
+        componentDisposed = true;
+        ParkingSlotService.OnSlotCheckedOut -= HandleParkingChanged;
+        ParkingSlotService.OnNewCheckIn -= HandleNewCheckIn;
+        ParkingSlotService.OnParkingRegistered -= HandleParkingRegistered;
+        ParkingSlotService.OnSlotUpdated -= HandleSlotUpdated;
+        ParkingSlotService.OnSlotCreated -= HandleSlotCreated;
+        ParkingSlotService.OnSlotsBulkCreated -= HandleSlotsBulkCreated;
+        ParkingSlotService.OnSlotDeleted -= HandleSlotDeleted;
+
+        CustomerService.OnCustomerAdded -= HandleCustomerChanged;
+        CustomerService.OnCustomerUpdated -= HandleCustomerChanged;
+        CustomerService.OnCustomerDeleted -= HandleCustomerDeleted;
+
+        StaffManagementService.OnShiftUpdated -= HandleShiftUpdated;
+        StaffManagementService.OnShiftDeleted -= HandleShiftDeleted;
+    }
+}

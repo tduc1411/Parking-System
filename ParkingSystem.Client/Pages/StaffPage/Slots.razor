@@ -31,6 +31,15 @@
         </div>
     }
 
+    @if (!string.IsNullOrWhiteSpace(toastMessage))
+    {
+        <div class="alert @(toastIsSuccess ? "alert-success" : "alert-danger") alert-dismissible fade show" role="alert">
+            <i class="bi @(toastIsSuccess ? "bi-check-circle-fill" : "bi-exclamation-triangle-fill") me-2"></i>
+            @toastMessage
+            <button type="button" class="btn-close" aria-label="Close" @onclick="() => toastMessage = string.Empty"></button>
+        </div>
+    }
+
     <!-- Tổng quan -->
     @if (overview != null)
     {
@@ -1240,6 +1249,8 @@
     private ParkingOverviewDto? overview;
     private bool isLoading = true;
     private string errorMessage = string.Empty;
+    private string toastMessage = string.Empty;
+    private bool toastIsSuccess = true;
 
     // User info
     private Guid currentStaffId;
@@ -1735,24 +1746,11 @@
         return newVehicleType;
     }
 
-    private async Task ShowToast(string message, bool success = true)
+    private Task ShowToast(string message, bool success = true)
     {
-        // try
-        // {
-        //     await JSRuntime.InvokeVoidAsync("eval", 
-        //         $@"
-        //             const toast = document.getElementById('successToast');
-        //             const toastMsg = document.getElementById('toastMessage');
-        //             if (toast && toastMsg) {{
-        //                 toastMsg.textContent = '{message}';
-        //                 toast.classList.remove('bg-success', 'bg-danger');
-        //                 toast.classList.add('{(success ? "bg-success" : "bg-danger")}');
-        //                 const bsToast = new bootstrap.Toast(toast);
-        //                 bsToast.show();
-        //             }}
-        //         ");
-        // }
-        // catch { }
+        toastMessage = message;
+        toastIsSuccess = success;
+        return InvokeAsync(StateHasChanged);
     }
 
     public void Dispose()

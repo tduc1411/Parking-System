@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 
@@ -208,11 +208,25 @@ public partial class ParkingManagementContext : DbContext
                 .HasColumnType("datetime");
             entity.Property(e => e.PaymentMethod).HasMaxLength(50);
             entity.Property(e => e.RegistrationId).HasColumnName("RegistrationID");
+            entity.Property(e => e.CollectedByStaffId).HasColumnName("CollectedByStaffID");
+            entity.Property(e => e.ShiftId).HasColumnName("ShiftID");
 
             entity.HasOne(d => d.Registration).WithMany(p => p.Payments)
                 .HasForeignKey(d => d.RegistrationId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK__Payment__Registr__5165187F");
+
+            entity.HasOne<Staff>()
+                .WithMany()
+                .HasForeignKey(d => d.CollectedByStaffId)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("FK_Payment_CollectedByStaff");
+
+            entity.HasOne<StaffShift>()
+                .WithMany()
+                .HasForeignKey(d => d.ShiftId)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("FK_Payment_StaffShift");
         });
 
         modelBuilder.Entity<ReportAttachment>(entity =>

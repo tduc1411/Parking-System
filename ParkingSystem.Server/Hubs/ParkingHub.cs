@@ -1,4 +1,4 @@
-﻿
+
 using System.Security.Claims;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -37,6 +37,61 @@ namespace ParkingSystem.Server.Hubs
             }
 
             await base.OnConnectedAsync();
+        }
+
+        /// <summary>
+        /// Xác định nhân viên và ca đang trực từ JWT ở phía Server.
+        /// Không nhận StaffId/ShiftId do Client truyền lên để tránh giả mạo doanh thu.
+        /// </summary>
+        private async Task<(Guid? StaffId, Guid? ShiftId)> ResolvePaymentCollectorAsync(DateTime paymentTime)
+        {
+            if (Context.User?.IsInRole("Staff") != true)
+                return (null, null);
+
+            var staffIdValue = Context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (!Guid.TryParse(staffIdValue, out var staffId))
+                throw new HubException("Không xác định được tài khoản nhân viên.");
+
+            await EnsureStaffShiftTableAsync();
+
+            var activeShifts = await _context.StaffShifts
+                .AsNoTracking()
+                .Where(s => s.StaffId == staffId
+                            && s.Status == "CheckedIn"
+                            && s.ActualCheckIn.HasValue
+                            && s.ActualCheckIn.Value <= paymentTime
+                            && (!s.ActualCheckOut.HasValue || s.ActualCheckOut.Value >= paymentTime))
+                .OrderByDescending(s => s.ActualCheckIn)
+                .Take(2)
+                .ToListAsync();
+
+            if (activeShifts.Count == 0)
+                throw new HubException("Bạn không có quyền check-out vì hiện tại không thuộc ca làm đang hoạt động của mình. Vui lòng bắt đầu ca trực trước.");
+
+            if (activeShifts.Count > 1)
+                throw new HubException("Bạn đang có nhiều ca làm chưa kết thúc. Vui lòng kiểm tra lại ca trực.");
+
+            return (staffId, activeShifts[0].ShiftId);
+        }
+
+        /// <summary>
+        /// Làm mới doanh thu ca sau khi thanh toán. Lỗi gửi SignalR không làm giao dịch đã lưu bị báo thất bại.
+        /// </summary>
+        private async Task NotifyShiftRevenueUpdatedSafelyAsync(Guid? staffId, Guid? shiftId)
+        {
+            if (!staffId.HasValue || !shiftId.HasValue)
+                return;
+
+            try
+            {
+                var updatedShift = await BuildSingleShiftDtoAsync(shiftId.Value);
+                await Clients.User(staffId.Value.ToString()).SendAsync("OnShiftUpdated", updatedShift);
+                await Clients.Group("Admin").SendAsync("OnShiftUpdated", updatedShift);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Không thể gửi cập nhật doanh thu ca {ShiftId}", shiftId);
+            }
         }
 
         private static readonly HashSet<string> ValidSlotStatuses =

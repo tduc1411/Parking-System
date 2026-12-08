@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
@@ -15,6 +15,10 @@ public partial class Payment
     public string? PaymentMethod { get; set; }
 
     public DateTime PaymentDate { get; set; }
+
+    public Guid? CollectedByStaffId { get; set; }
+
+    public Guid? ShiftId { get; set; }
 
     [ForeignKey(nameof(RegistrationId))]
     public virtual ParkingRegistration Registration { get; set; } = null!;

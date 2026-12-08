@@ -1,5 +1,7 @@
-﻿using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
+using ParkingSystem.Shared.DTOs;
 using ParkingSystem.Server.Models;
 
 namespace ParkingSystem.Server.Hubs
@@ -109,6 +111,82 @@ namespace ParkingSystem.Server.Hubs
             catch (Exception ex)
             {
                 throw new HubException($"Error adding internal note: {ex.Message}");
+            }
+        }
+
+        // ============================
+        // Get real dashboard statistics for the currently authenticated Staff
+        // ============================
+        public async Task<StaffHomeDashboardDto> GetStaffHomeDashboardStatistics()
+        {
+            try
+            {
+                if (Context.User?.Identity?.IsAuthenticated != true || !Context.User.IsInRole("Staff"))
+                    throw new HubException("Bạn không có quyền xem thống kê nhân viên.");
+
+                var staffIdValue = Context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                if (!Guid.TryParse(staffIdValue, out var staffId))
+                    throw new HubException("Không xác định được tài khoản nhân viên.");
+
+                await EnsureStaffShiftTableAsync();
+
+                // Chỉ tính khách hàng chưa bị xóa mềm.
+                var totalCustomers = await _context.Customers
+                    .AsNoTracking()
+                    .CountAsync(c => !c.IsDeleted);
+
+                // Đếm phương tiện đang có lượt gửi chưa checkout. Distinct tránh đếm trùng xe.
+                var parkedVehicles = await _context.ParkingRegistrations
+                    .AsNoTracking()
+                    .Where(r => (r.Status == "Active" || r.Status == "CheckedIn")
+                                && r.CheckOutTime == null
+                                && r.VehicleId.HasValue)
+                    .Select(r => r.VehicleId!.Value)
+                    .Distinct()
+                    .CountAsync();
+
+                var availableSlots = await _context.ParkingSlots
+                    .AsNoTracking()
+                    .CountAsync(s => s.Status == "Available");
+
+                var now = DateTime.Now;
+                var activeShift = await _context.StaffShifts
+                    .AsNoTracking()
+                    .Where(s => s.StaffId == staffId
+                                && s.Status == "CheckedIn"
+                                && s.ActualCheckIn.HasValue
+                                && s.ActualCheckIn.Value <= now
+                                && (!s.ActualCheckOut.HasValue || s.ActualCheckOut.Value >= now))
+                    .OrderByDescending(s => s.ActualCheckIn)
+                    .FirstOrDefaultAsync();
+
+                decimal currentShiftRevenue = 0m;
+                if (activeShift != null)
+                {
+                    currentShiftRevenue = await _context.Payments
+                        .AsNoTracking()
+                        .Where(p => p.ShiftId == activeShift.ShiftId)
+                        .SumAsync(p => (decimal?)p.Amount) ?? 0m;
+                }
+
+                return new StaffHomeDashboardDto
+                {
+                    TotalCustomers = totalCustomers,
+                    ParkedVehicles = parkedVehicles,
+                    AvailableSlots = availableSlots,
+                    CurrentShiftRevenue = currentShiftRevenue,
+                    HasActiveShift = activeShift != null,
+                    CurrentShiftType = activeShift?.ShiftType
+                };
+            }
+            catch (HubException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting Staff home dashboard statistics");
+                throw new HubException("Không thể tải thống kê màn hình chính.");
             }
         }
 

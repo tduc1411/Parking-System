@@ -90,16 +90,17 @@ END");
 
             var registrations = await _context.ParkingRegistrations
                 .AsNoTracking()
-                .Include(r => r.Payments)
                 .Where(r => r.StaffId.HasValue && staffIds.Contains(r.StaffId.Value)
                             && r.CheckInTime >= minStart && r.CheckInTime <= maxEnd)
                 .ToListAsync();
 
+            // Doanh thu được tính theo ca mà nhân viên thực hiện thu tiền,
+            // không lấy StaffId từ ParkingRegistration (có thể null khi Customer tự đăng ký).
+            var shiftIds = shifts.Select(s => s.ShiftId).Distinct().ToList();
             var payments = await _context.Payments
                 .AsNoTracking()
-                .Include(p => p.Registration)
-                .Where(p => p.Registration.StaffId.HasValue && staffIds.Contains(p.Registration.StaffId.Value)
-                            && p.PaymentDate >= minStart && p.PaymentDate <= maxEnd)
+                .Where(p => p.ShiftId.HasValue && shiftIds.Contains(p.ShiftId.Value))
+                .Select(p => new { ShiftId = p.ShiftId!.Value, p.Amount })
                 .ToListAsync();
 
             return shifts.Select(s =>
@@ -108,7 +109,7 @@ END");
                 var handledCount = registrations.Count(r =>
                     r.StaffId == s.StaffId && r.CheckInTime >= wStart && r.CheckInTime < wEnd);
                 var revenue = payments
-                    .Where(p => p.Registration.StaffId == s.StaffId && p.PaymentDate >= wStart && p.PaymentDate < wEnd)
+                    .Where(p => p.ShiftId == s.ShiftId)
                     .Sum(p => p.Amount);
 
                 return new StaffShiftDto

@@ -47,7 +47,7 @@ public class HubAuthorizationFilter : IHubFilter
         Set(new[] { Admin, Staff },
             "GetSlotsGroupedByArea", "GetSlotsStatistics", "GetAllCustomers", "SearchCustomers",
             "GetMyAssignedReports", "UpdateReportStatusByStaff", "UpdateReportStatus", "AddInternalNote",
-            "GetStaffStatistics", "CalculateParkingFee", "CheckOutWithPayment", "CheckOut",
+            "GetStaffStatistics", "GetStaffHomeDashboardStatistics", "CalculateParkingFee", "CheckOutWithPayment", "CheckOut",
             "CheckCustomerByPhone", "StaffRegisterParking", "RegisterParking", "UpdateSlotStatus",
             "NotifyNewCheckIn", "NotifyCheckOut", "GetAllSlots", "GetSlotsByArea", "GetParkingOverview",
             "GetSlotById", "GetMyShifts", "CheckInShift", "CheckOutShift");
