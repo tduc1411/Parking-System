@@ -1,4 +1,4 @@
-@page "/staff/reports/{ReportId:guid}"
+﻿@page "/staff/reports/{ReportId:guid}"
 @using ParkingSystem.Shared.Models
 @using ParkingSystem.Client.Services
 @inject IReportService ReportService
@@ -7,7 +7,7 @@
 @implements IDisposable
 
 
-<div class="container mt-4">
+<div class="container mt-4 report-page report-detail report-staff-detail">
     <div class="mb-3">
         <button class="btn btn-secondary" @onclick="GoBack">
             <span class="oi oi-arrow-left"></span> Back to My Reports
@@ -101,10 +101,6 @@
                                                 @if (comment.UserType == "Staff")
                                                 {
                                                     <span class="badge bg-primary ms-2">Staff</span>
-                                                }
-                                                @if (comment.IsInternal)
-                                                {
-                                                    <span class="badge bg-warning ms-2">Internal Note</span>
                                                 }
                                                 @if (comment.IsInternal)
                                                 {

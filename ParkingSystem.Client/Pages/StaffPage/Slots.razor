@@ -219,6 +219,15 @@
                     <button type="button" class="btn-close btn-close-white" @onclick="CloseModal"></button>
                 </div>
                 <div class="modal-body">
+                    @if (!string.IsNullOrWhiteSpace(checkoutErrorMessage) && !selectedSlot.IsAvailable && showCheckoutConfirmation)
+                    {
+                        <div class="alert alert-danger alert-dismissible fade show mb-3" role="alert" aria-live="assertive">
+                            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                            <strong>Không thể check-out:</strong> @checkoutErrorMessage
+                            <button type="button" class="btn-close" aria-label="Đóng thông báo" @onclick="() => checkoutErrorMessage = string.Empty"></button>
+                        </div>
+                    }
+
                     @if (selectedSlot.IsAvailable)
                     {
                         <!-- LUỒNG ĐĂNG KÝ SLOT TRỐNG -->
@@ -1251,6 +1260,7 @@
     private string errorMessage = string.Empty;
     private string toastMessage = string.Empty;
     private bool toastIsSuccess = true;
+    private string checkoutErrorMessage = string.Empty;
 
     // User info
     private Guid currentStaffId;
@@ -1453,6 +1463,7 @@
         showModal = false;
         selectedSlot = null;
         registrationError = string.Empty;
+        checkoutErrorMessage = string.Empty;
     }
 
     // ============ REGISTRATION WORKFLOW ============
@@ -1576,13 +1587,15 @@
     {
         showCheckoutConfirmation = true;
         registrationError = string.Empty;
-	}
+        checkoutErrorMessage = string.Empty;
+    }
 
     private void BackToSlotInfo()
     {
         showCheckoutConfirmation = false;
         registrationError = string.Empty;
-	}
+        checkoutErrorMessage = string.Empty;
+    }
     private async Task SubmitRegistration()
      {
          
@@ -1676,6 +1689,7 @@
         try
         {
             isSubmitting = true;
+            checkoutErrorMessage = string.Empty;
 
             var request = new CheckOutRequest
             {
@@ -1697,12 +1711,16 @@
             }
             else
             {
-                await ShowToast(response.Message ?? "Check out thất bại", false);
+                checkoutErrorMessage = string.IsNullOrWhiteSpace(response.Message)
+                    ? "Check-out thất bại. Vui lòng thử lại."
+                    : response.Message;
+                await InvokeAsync(StateHasChanged);
             }
         }
         catch (Exception ex)
         {
-            await ShowToast($"Lỗi: {ex.Message}", false);
+            checkoutErrorMessage = GetCheckoutErrorMessage(ex);
+            await InvokeAsync(StateHasChanged);
         }
         finally
         {
@@ -1744,6 +1762,18 @@
             return vehicle?.VehicleType ?? "";
         }
         return newVehicleType;
+    }
+
+    private static string GetCheckoutErrorMessage(Exception exception)
+    {
+        var current = exception;
+        while (current.InnerException != null)
+            current = current.InnerException;
+
+        var message = current.Message?.Trim();
+        return string.IsNullOrWhiteSpace(message)
+            ? "Không thể check-out. Vui lòng kiểm tra ca trực và thử lại."
+            : message;
     }
 
     private Task ShowToast(string message, bool success = true)
