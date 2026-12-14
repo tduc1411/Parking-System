@@ -30,6 +30,60 @@
         </div>
     }
 
+    <!-- BO LOC BANG GIA: luon hien thi, ke ca khi dang tai hoac chua co du lieu -->
+    <div class="card border border-2 border-primary shadow-sm mb-4">
+        <div class="card-header bg-primary bg-opacity-10 d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div class="fw-bold text-primary">
+                <i class="bi bi-funnel-fill me-2"></i>BỘ LỌC BẢNG GIÁ
+            </div>
+            <span class="badge bg-primary">@FilteredPrices.Count() / @prices.Count kết quả</span>
+        </div>
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-xl-4 col-md-6">
+                    <label class="form-label fw-semibold" for="priceSearch">
+                        <i class="bi bi-search me-1"></i>Tìm theo loại xe
+                    </label>
+                    <input id="priceSearch" type="search" class="form-control"
+                           placeholder="Nhập loại xe, ví dụ: Xe máy, Ô tô..."
+                           @bind="priceSearchText" @bind:event="oninput" />
+                </div>
+                <div class="col-xl-3 col-md-6">
+                    <label class="form-label fw-semibold" for="priceStatusFilter">Trạng thái</label>
+                    <select id="priceStatusFilter" class="form-select" @bind="selectedPriceStatus">
+                        <option value="all">Tất cả trạng thái</option>
+                        <option value="active">Đang áp dụng</option>
+                        <option value="inactive">Ngừng áp dụng</option>
+                    </select>
+                </div>
+                <div class="col-xl-2 col-md-6">
+                    <label class="form-label fw-semibold" for="minPriceFilter">Giá từ (VNĐ/giờ)</label>
+                    <input id="minPriceFilter" type="number" min="0" step="1000"
+                           class="form-control" placeholder="Tối thiểu"
+                           @bind="minPriceFilter" @bind:event="oninput" />
+                </div>
+                <div class="col-xl-2 col-md-6">
+                    <label class="form-label fw-semibold" for="maxPriceFilter">Đến (VNĐ/giờ)</label>
+                    <input id="maxPriceFilter" type="number" min="0" step="1000"
+                           class="form-control" placeholder="Tối đa"
+                           @bind="maxPriceFilter" @bind:event="oninput" />
+                </div>
+                <div class="col-xl-1 col-md-12 d-grid">
+                    <button type="button" class="btn btn-outline-secondary" title="Xóa bộ lọc"
+                            @onclick="ResetPriceFilters">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i><span class="d-xl-none">Xóa lọc</span>
+                    </button>
+                </div>
+            </div>
+            @if (minPriceFilter.HasValue && maxPriceFilter.HasValue && minPriceFilter > maxPriceFilter)
+            {
+                <div class="alert alert-warning py-2 mt-3 mb-0">
+                    <i class="bi bi-exclamation-triangle me-1"></i>Giá từ không được lớn hơn giá đến.
+                </div>
+            }
+        </div>
+    </div>
+
     @if (isLoading)
     {
         <div class="text-center py-5">
@@ -80,8 +134,19 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (var (price, index) in prices.Select((p, i) => (p, i)))
+                            @if (!FilteredPrices.Any())
                             {
+                                <tr>
+                                    <td colspan="7" class="text-center text-muted py-5">
+                                        <i class="bi bi-filter-circle fs-2 d-block mb-2"></i>
+                                        Không tìm thấy bảng giá phù hợp với bộ lọc.
+                                    </td>
+                                </tr>
+                            }
+                            else
+                            {
+                                @foreach (var (price, index) in FilteredPrices.Select((p, i) => (p, i)))
+                                {
                                 <tr class="@(price.IsActive ? "" : "table-secondary opacity-75")">
                                     <td class="fw-bold">@(index + 1)</td>
                                     <td>
@@ -140,6 +205,7 @@
                                         </div>
                                     </td>
                                 </tr>
+                                }
                             }
                         </tbody>
                     </table>
@@ -347,6 +413,49 @@
 
 @code {
     private List<ParkingPriceDetailDto> prices = new();
+
+    // Bộ lọc giao diện - áp dụng trên dữ liệu đã tải từ Server.
+    private string priceSearchText = string.Empty;
+    private string selectedPriceStatus = "all";
+    private decimal? minPriceFilter;
+    private decimal? maxPriceFilter;
+
+    private IEnumerable<ParkingPriceDetailDto> FilteredPrices
+    {
+        get
+        {
+            IEnumerable<ParkingPriceDetailDto> query = prices;
+
+            if (!string.IsNullOrWhiteSpace(priceSearchText))
+            {
+                query = query.Where(p =>
+                    !string.IsNullOrWhiteSpace(p.VehicleType) &&
+                    p.VehicleType.Contains(priceSearchText.Trim(), StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (selectedPriceStatus == "active")
+                query = query.Where(p => p.IsActive);
+            else if (selectedPriceStatus == "inactive")
+                query = query.Where(p => !p.IsActive);
+
+            if (minPriceFilter.HasValue)
+                query = query.Where(p => p.PricePerHour >= minPriceFilter.Value);
+
+            if (maxPriceFilter.HasValue)
+                query = query.Where(p => p.PricePerHour <= maxPriceFilter.Value);
+
+            return query.OrderBy(p => p.VehicleType);
+        }
+    }
+
+    private void ResetPriceFilters()
+    {
+        priceSearchText = string.Empty;
+        selectedPriceStatus = "all";
+        minPriceFilter = null;
+        maxPriceFilter = null;
+    }
+
     private bool isLoading = true;
     private string errorMessage = string.Empty;
 

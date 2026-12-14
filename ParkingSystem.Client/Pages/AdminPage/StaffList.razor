@@ -34,6 +34,56 @@
         </div>
     }
 
+    <!-- BO LOC NHAN VIEN: luon hien thi, ke ca khi dang tai hoac chua co du lieu -->
+    <div class="card border border-2 border-primary shadow-sm mb-4">
+        <div class="card-header bg-primary bg-opacity-10 d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div class="fw-bold text-primary">
+                <i class="bi bi-funnel-fill me-2"></i>BỘ LỌC NHÂN VIÊN
+            </div>
+            <span class="badge bg-primary">@FilteredStaffList.Count() / @staffList.Count nhân viên</span>
+        </div>
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-xl-5 col-lg-6">
+                    <label class="form-label fw-semibold" for="staffSearch">Tìm nhân viên</label>
+                    <input id="staffSearch" type="search" class="form-control"
+                           placeholder="Nhập họ tên hoặc tên đăng nhập..."
+                           @bind="staffSearchText" @bind:event="oninput" />
+                </div>
+                <div class="col-xl-4 col-lg-4">
+                    <label class="form-label fw-semibold" for="staffWorkloadFilter">Tình trạng xử lý</label>
+                    <select id="staffWorkloadFilter" class="form-select" @bind="selectedWorkloadFilter">
+                        <option value="all">Tất cả nhân viên</option>
+                        <option value="active">Có xe đang xử lý</option>
+                        <option value="idle">Không có xe đang xử lý</option>
+                    </select>
+                </div>
+                <div class="col-xl-3 col-lg-2 d-grid">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="ResetStaffFilters">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>Xóa bộ lọc
+                    </button>
+                </div>
+            </div>
+            <div class="mt-3">
+                <div class="fw-semibold small text-muted mb-2">LỌC THEO CA LÀM</div>
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    @foreach (var filterOpt in shiftFilters)
+                    {
+                        var count = GetFilterCount(filterOpt);
+                        <button type="button"
+                                class="btn btn-sm @(selectedShiftFilter == filterOpt ? "btn-primary" : "btn-outline-primary")"
+                                @onclick="() => selectedShiftFilter = filterOpt">
+                            @filterOpt <span class="badge @(selectedShiftFilter == filterOpt ? "bg-light text-primary" : "bg-secondary") ms-1">@count</span>
+                        </button>
+                    }
+                    <span class="ms-lg-auto small text-muted">
+                        Ca hiện tại: <span class="badge bg-warning text-dark">@GetCurrentShiftName()</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Statistics -->
     <div class="row mb-4">
         <div class="col-md-4">
@@ -98,26 +148,6 @@
     }
     else
     {
-        <!-- Shift Filter Bar -->
-        <div class="card mb-3">
-            <div class="card-body py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <div class="d-flex flex-wrap gap-1 align-items-center">
-                    <span class="fw-bold me-2 small text-muted">Lọc theo ca:</span>
-                    @foreach (var filterOpt in shiftFilters)
-                    {
-                        var count = GetFilterCount(filterOpt);
-                        <button class="btn btn-sm @(selectedShiftFilter == filterOpt ? "btn-primary" : "btn-outline-secondary")"
-                                @onclick="() => selectedShiftFilter = filterOpt">
-                            @filterOpt <span class="badge bg-light text-dark ms-1">@count</span>
-                        </button>
-                    }
-                </div>
-                <small class="text-muted">
-                    Ca hiện tại: <span class="badge bg-warning text-dark">@GetCurrentShiftName()</span>
-                </small>
-            </div>
-        </div>
-
         <!-- Staff Table -->
         <div class="card">
             <div class="card-body p-0">
@@ -134,8 +164,19 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (var staff in FilteredStaffList)
+                            @if (!FilteredStaffList.Any())
                             {
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted py-5">
+                                        <i class="bi bi-person-x fs-2 d-block mb-2"></i>
+                                        Không tìm thấy nhân viên phù hợp với bộ lọc.
+                                    </td>
+                                </tr>
+                            }
+                            else
+                            {
+                                @foreach (var staff in FilteredStaffList)
+                                {
                                 var isCurrentShift = !string.IsNullOrEmpty(staff.Shift) &&
                                     (staff.Shift == GetCurrentShiftName() || staff.Shift == "Full-time");
                                 <tr class="@(isCurrentShift ? "table-warning bg-opacity-25" : "")">
@@ -187,6 +228,7 @@
                                         </button>
                                     </td>
                                 </tr>
+                                }
                             }
                         </tbody>
                     </table>
@@ -350,15 +392,45 @@
 
 @code {
     private List<StaffDto> staffList = new();
+    private string staffSearchText = string.Empty;
     private string selectedShiftFilter = "Tất cả";
+    private string selectedWorkloadFilter = "all";
     private readonly string[] shiftFilters = { "Tất cả", "Sáng", "Chiều", "Tối", "Full-time", "Chưa phân ca" };
 
-    private IEnumerable<StaffDto> FilteredStaffList => selectedShiftFilter switch
+    private IEnumerable<StaffDto> FilteredStaffList
     {
-        "Tất cả" => staffList,
-        "Chưa phân ca" => staffList.Where(s => string.IsNullOrWhiteSpace(s.Shift)),
-        _ => staffList.Where(s => s.Shift == selectedShiftFilter)
-    };
+        get
+        {
+            IEnumerable<StaffDto> query = staffList;
+
+            if (!string.IsNullOrWhiteSpace(staffSearchText))
+            {
+                var keyword = staffSearchText.Trim();
+                query = query.Where(s =>
+                    (!string.IsNullOrWhiteSpace(s.FullName) && s.FullName.Contains(keyword, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrWhiteSpace(s.Username) && s.Username.Contains(keyword, StringComparison.OrdinalIgnoreCase)));
+            }
+
+            if (selectedShiftFilter == "Chưa phân ca")
+                query = query.Where(s => string.IsNullOrWhiteSpace(s.Shift));
+            else if (selectedShiftFilter != "Tất cả")
+                query = query.Where(s => s.Shift == selectedShiftFilter);
+
+            if (selectedWorkloadFilter == "active")
+                query = query.Where(s => s.ActiveRegistrations > 0);
+            else if (selectedWorkloadFilter == "idle")
+                query = query.Where(s => s.ActiveRegistrations == 0);
+
+            return query.OrderBy(s => s.FullName);
+        }
+    }
+
+    private void ResetStaffFilters()
+    {
+        staffSearchText = string.Empty;
+        selectedShiftFilter = "Tất cả";
+        selectedWorkloadFilter = "all";
+    }
 
     private int GetFilterCount(string filter) => filter switch
     {
