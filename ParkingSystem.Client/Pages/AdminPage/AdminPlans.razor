@@ -1,0 +1,186 @@
+@page "/admin/plans"
+@attribute [Authorize(Roles = "Admin")]
+@using ParkingSystem.Shared.DTOs
+@using ParkingSystem.Client.Services
+@inject SubscriptionService SubscriptionService
+@inject AdminService AdminService
+@implements IDisposable
+
+<PageTitle>Gói vé tháng - Admin</PageTitle>
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3><i class="bi bi-ticket-perforated"></i> Gói vé tháng</h3>
+        <button class="btn btn-success" @onclick="OpenAdd"><i class="bi bi-plus-circle"></i> Thêm gói</button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(message))
+    {
+        <div class="alert @(isError ? "alert-danger" : "alert-success") alert-dismissible">
+            @message
+            <button type="button" class="btn-close" @onclick="() => message = string.Empty"></button>
+        </div>
+    }
+
+    @if (plans == null)
+    {
+        <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+    }
+    else
+    {
+        <table class="table table-hover align-middle">
+            <thead class="table-light">
+                <tr><th>Tên gói</th><th>Loại xe</th><th>Thời hạn</th><th>Giá</th><th>Trạng thái</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var p in plans)
+                {
+                    <tr class="@(p.IsActive ? "" : "table-secondary")">
+                        <td>@p.PlanName</td>
+                        <td>@p.VehicleType</td>
+                        <td>@p.DurationDays ngày</td>
+                        <td>@p.PriceDisplay</td>
+                        <td><span class="badge @(p.IsActive ? "bg-success" : "bg-secondary")">@p.StatusDisplay</span></td>
+                        <td class="text-end">
+                            <button class="btn btn-sm btn-outline-primary" @onclick="() => OpenEdit(p)"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-sm btn-outline-warning" @onclick="() => Toggle(p.PlanId)"><i class="bi bi-toggle-on"></i></button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@if (form != null)
+{
+    <div class="modal d-block" tabindex="-1" style="background-color: rgba(0,0,0,.5)">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <EditForm Model="form" OnValidSubmit="Save">
+                    <DataAnnotationsValidator />
+                    <div class="modal-header">
+                        <h5 class="modal-title">@(form.PlanId == null ? "Thêm gói" : "Sửa gói")</h5>
+                        <button type="button" class="btn-close" @onclick="() => form = null"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Tên gói</label>
+                            <InputText class="form-control" @bind-Value="form.PlanName" />
+                            <ValidationMessage For="() => form.PlanName" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Loại xe</label>
+                            <InputSelect class="form-select" @bind-Value="form.VehicleType">
+                                <option value="">-- Chọn loại xe --</option>
+                                @foreach (var t in vehicleTypes)
+                                {
+                                    <option value="@t">@t</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="() => form.VehicleType" />
+                        </div>
+                        <div class="row">
+                            <div class="col mb-3">
+                                <label class="form-label">Số ngày</label>
+                                <InputNumber class="form-control" @bind-Value="form.DurationDays" />
+                                <ValidationMessage For="() => form.DurationDays" />
+                            </div>
+                            <div class="col mb-3">
+                                <label class="form-label">Giá (VNĐ)</label>
+                                <InputNumber class="form-control" @bind-Value="form.Price" />
+                                <ValidationMessage For="() => form.Price" />
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Mô tả</label>
+                            <InputTextArea class="form-control" @bind-Value="form.Description" />
+                        </div>
+                        <div class="form-check form-switch">
+                            <InputCheckbox class="form-check-input" id="planActive" @bind-Value="form.IsActive" />
+                            <label class="form-check-label" for="planActive">Đang bán</label>
+                        </div>
+                        @if (!string.IsNullOrEmpty(formError))
+                        {
+                            <div class="alert alert-danger mt-3 mb-0">@formError</div>
+                        }
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @onclick="() => form = null">Hủy</button>
+                        <button type="submit" class="btn btn-primary" disabled="@saving">Lưu</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<SubscriptionPlanDto>? plans;
+    private List<string> vehicleTypes = new();
+    private UpsertPlanRequest? form;          // null = modal đóng
+    private string message = string.Empty, formError = string.Empty;
+    private bool isError, saving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        SubscriptionService.OnPlanUpdated += HandlePlanUpdated;
+
+        // Loại xe lấy từ bảng giá, để khớp với kiểm tra ở server
+        try
+        {
+            vehicleTypes = (await AdminService.GetAllPricesAdmin())
+                .Select(p => p.VehicleType).Distinct().OrderBy(t => t).ToList();
+        }
+        catch (Exception ex) { Show(ex.Message, true); }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try { plans = await SubscriptionService.GetAllPlansAdmin(); }
+        catch (Exception ex) { plans = new(); Show(ex.Message, true); }
+    }
+
+    // Có người (kể cả tab khác) vừa sửa gói: tải lại
+    private void HandlePlanUpdated(SubscriptionPlanDto _) =>
+        InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+
+    private void OpenAdd()
+    {
+        formError = string.Empty;
+        form = new UpsertPlanRequest { DurationDays = 30, IsActive = true };
+    }
+
+    private void OpenEdit(SubscriptionPlanDto p)
+    {
+        formError = string.Empty;
+        form = new UpsertPlanRequest   // bản sao, không sửa thẳng dòng trong bảng
+        {
+            PlanId = p.PlanId, PlanName = p.PlanName, VehicleType = p.VehicleType,
+            DurationDays = p.DurationDays, Price = p.Price, Description = p.Description, IsActive = p.IsActive
+        };
+    }
+
+    private async Task Save()
+    {
+        if (form == null) return;
+        saving = true;
+        var r = await SubscriptionService.UpsertPlan(form);
+        saving = false;
+
+        if (r.Success) { form = null; Show(r.Message); }   // danh sách tự tải lại nhờ OnPlanUpdated
+        else formError = r.Message;
+    }
+
+    private async Task Toggle(Guid planId)
+    {
+        var r = await SubscriptionService.TogglePlanStatus(planId);
+        Show(r.Message, !r.Success);
+    }
+
+    private void Show(string text, bool error = false) { message = text; isError = error; }
+
+    public void Dispose() => SubscriptionService.OnPlanUpdated -= HandlePlanUpdated;
+}

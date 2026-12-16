@@ -93,7 +93,10 @@ namespace ParkingSystem.Server.Hubs
                 var totalHours = duration.TotalHours;
 
                 // Tính tổng tiền
-                var totalAmount = (decimal)totalHours * price.PricePerHour;
+                // Subscription: trừ phần vé tháng che, cùng hàm với ComputeFeeAsync để số hiển thị khớp số thu
+                var coverage = await GetSubscriptionCoverageAsync(registration.VehicleId, checkInTime, checkOutTime);
+                var billableHours = Math.Max(totalHours - coverage.Covered.TotalHours, 0);
+                var totalAmount = (decimal)billableHours * price.PricePerHour;
 
                 // Format duration display
                 var durationDisplay = duration.Days > 0
@@ -117,7 +120,14 @@ namespace ParkingSystem.Server.Hubs
                     DurationDisplay = durationDisplay,
                     PricePerHour = price.PricePerHour,
                     TotalHours = Math.Round(totalHours, 2),
-                    TotalAmount = Math.Round(totalAmount, 0) // Làm tròn đến VNĐ
+                    TotalAmount = Math.Round(totalAmount, 0), // Làm tròn đến VNĐ
+
+                    // Subscription
+                    CoveredBySubscription = coverage.Covered > TimeSpan.Zero,
+                    BillableHours = Math.Round(billableHours, 2),
+                    SubscriptionNote = coverage.LatestEnd is DateTime end
+                        ? $"Vé tháng hiệu lực đến {end:dd/MM/yyyy HH:mm}"
+                        : null
                 };
             }
             catch (Exception ex)
@@ -193,19 +203,22 @@ namespace ParkingSystem.Server.Hubs
                     registration.Slot.Status = "Available";
                 }
 
-                // 4. Tạo payment record
-                var payment = new Payment
+                // 4. Tạo payment record (bỏ qua nếu vé tháng che hết, giống ParkingHub.Slot.CheckOut)
+                Payment? payment = null;
+                if (serverAmount > 0)
                 {
-                    PaymentId = Guid.NewGuid(),
-                    RegistrationId = registration.RegistrationId,
-                    Amount = serverAmount,
-                    PaymentMethod = request.PaymentMethod,
-                    PaymentDate = checkOutTime,
-                    CollectedByStaffId = collectedByStaffId,
-                    ShiftId = shiftId
-                };
-
-                _context.Payments.Add(payment);
+                    payment = new Payment
+                    {
+                        PaymentId = Guid.NewGuid(),
+                        RegistrationId = registration.RegistrationId,
+                        Amount = serverAmount,
+                        PaymentMethod = request.PaymentMethod,
+                        PaymentDate = checkOutTime,
+                        CollectedByStaffId = collectedByStaffId,
+                        ShiftId = shiftId
+                    };
+                    _context.Payments.Add(payment);
+                }
 
                 // 5. Lưu tất cả thay đổi
                 await _context.SaveChangesAsync();
@@ -223,7 +236,7 @@ namespace ParkingSystem.Server.Hubs
                     Duration = duration,
                     TotalAmount = serverAmount,
                     PaymentMethod = request.PaymentMethod,
-                    PaymentId = payment.PaymentId
+                    PaymentId = payment?.PaymentId
                 };
 
                 // 6. Broadcast to all clients

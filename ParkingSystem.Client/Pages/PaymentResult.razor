@@ -1,0 +1,28 @@
+@page "/payment-result"
+
+<PageTitle>Kết quả thanh toán</PageTitle>
+
+<div class="text-center py-5">
+    @if (Status == "success")
+    {
+        <i class="bi bi-check-circle-fill text-success" style="font-size: 4rem"></i>
+        <h3 class="mt-3">Thanh toán thành công</h3>
+        <p>Vé tháng đã được kích hoạt. Mã giao dịch: @TxnRef</p>
+    }
+    else if (Status == "failed")
+    {
+        <i class="bi bi-x-circle-fill text-danger" style="font-size: 4rem"></i>
+        <h3 class="mt-3">Thanh toán chưa thành công</h3>
+        <p>Bạn có thể thử lại trong thời hạn 15 phút từ lúc mua.</p>
+    }
+    else
+    {
+        <h3>Không xác minh được kết quả thanh toán</h3>
+    }
+    <a class="btn btn-primary mt-3" href="/customer/subscriptions">Về trang vé tháng</a>
+</div>
+
+@code {
+    [SupplyParameterFromQuery] public string? Status { get; set; }
+    [SupplyParameterFromQuery] public string? TxnRef { get; set; }
+}

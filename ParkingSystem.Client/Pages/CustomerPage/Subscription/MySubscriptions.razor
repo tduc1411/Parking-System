@@ -1,0 +1,213 @@
+@page "/customer/subscriptions"
+@attribute [Authorize(Roles = "Customer")]
+@using ParkingSystem.Shared.DTOs
+@using ParkingSystem.Client.Services
+@inject SubscriptionService SubscriptionService
+@inject CustomerService CustomerService
+@inject UserService UserService
+@inject NavigationManager Nav
+@implements IDisposable
+
+<PageTitle>Vé tháng của tôi</PageTitle>
+
+<h3><i class="bi bi-ticket-perforated"></i> Vé tháng</h3>
+
+@if (!string.IsNullOrEmpty(message))
+{
+    <div class="alert @(isError ? "alert-danger" : "alert-success")">@message</div>
+}
+
+<div class="card mb-4">
+    <div class="card-header fw-bold">Mua gói mới</div>
+    <div class="card-body row g-3">
+        <div class="col-md-4">
+            <label class="form-label">Xe</label>
+            <select class="form-select" @bind="selectedVehicleId">
+                <option value="">-- Chọn xe --</option>
+                @foreach (var v in vehicles)
+                {
+                    <option value="@v.VehicleId">@v.PlateNumber (@v.VehicleType)</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Gói</label>
+            <select class="form-select" @bind="selectedPlanId" disabled="@(SelectedVehicle == null)">
+                <option value="">-- Chọn gói --</option>
+                @foreach (var p in PlansForSelectedVehicle)
+                {
+                    <option value="@p.PlanId">@p.PlanName - @p.DurationDays ngày - @p.PriceDisplay</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Thanh toán</label>
+            <select class="form-select" @bind="provider">
+                <option value="@PaymentProvider.Counter">Tại quầy</option>
+                <option value="@PaymentProvider.VNPay">VNPay (sandbox)</option>
+            </select>
+        </div>
+        <div class="col-12">
+            <button class="btn btn-primary" @onclick="Buy" disabled="@(busy || selectedPlanId == null)">Mua gói</button>
+        </div>
+    </div>
+</div>
+
+<table class="table align-middle">
+    <thead class="table-light">
+        <tr><th>Xe</th><th>Gói</th><th>Hiệu lực</th><th>Còn lại</th><th>Giá</th><th>Trạng thái</th><th></th></tr>
+    </thead>
+    <tbody>
+        @foreach (var s in subscriptions)
+        {
+            <tr>
+                <td>@s.PlateNumber</td>
+                <td>@s.PlanName</td>
+                <td>@(s.StartDate == null ? "-" : $"{s.StartDate:dd/MM/yyyy} → {s.EndDate:dd/MM/yyyy}")</td>
+                <td>
+                    @{ var (text, css) = RemainingText(s); }
+                    <span class="@css">@text</span>
+                </td>
+                <td>@s.PricePaid.ToString("N0") đ</td>
+                <td>
+                    <span class="badge @BadgeClass(s.Status)">@s.StatusDisplay</span>
+                    @if (s.PendingExpiresAt != null)
+                    {
+                        <div class="small text-muted">Thanh toán trước @s.PendingExpiresAt.Value.ToString("HH:mm")</div>
+                    }
+                </td>
+                <td class="text-end">
+                    @if (s.Status == SubscriptionStatus.PendingPayment)
+                    {
+                        @if (s.PendingProvider != PaymentProvider.Counter)
+                        {
+                            <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => PayVnPay(s.SubscriptionId)" disabled="@busy">Thanh toán VNPay</button>
+                        }
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => Cancel(s.SubscriptionId)">Hủy</button>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private Guid customerId;
+    private List<ParkingSystem.Shared.Models.Vehicle> vehicles = new();
+    private List<SubscriptionPlanDto> plans = new();
+    private List<CustomerSubscriptionDto> subscriptions = new();
+    private Guid? selectedVehicleId;
+    private Guid? selectedPlanId;
+    private string provider = PaymentProvider.Counter;
+    private string message = string.Empty;
+    private bool isError, busy;
+
+    private ParkingSystem.Shared.Models.Vehicle? SelectedVehicle =>
+        vehicles.FirstOrDefault(v => v.VehicleId == selectedVehicleId);
+
+    // Chỉ hiện gói đúng loại xe (BR-SUB-02); server vẫn kiểm lại
+    private IEnumerable<SubscriptionPlanDto> PlansForSelectedVehicle =>
+        SelectedVehicle == null ? Enumerable.Empty<SubscriptionPlanDto>()
+        : plans.Where(p => string.Equals(p.VehicleType, SelectedVehicle.VehicleType, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        SubscriptionService.OnSubscriptionChanged += HandleChanged;
+        try
+        {
+            customerId = await UserService.GetCurrentUserId();
+            vehicles = await CustomerService.GetMyVehicles(customerId);
+            plans = await SubscriptionService.GetActivePlans();
+            await LoadMineAsync();
+        }
+        catch (Exception ex) { Show(ex.Message, true); }
+    }
+
+    private async Task LoadMineAsync() =>
+        subscriptions = await SubscriptionService.GetMySubscriptions(customerId);
+
+    // Chỉ tải lại khi thay đổi thuộc về gói của mình
+    private void HandleChanged(Guid id)
+    {
+        if (subscriptions.Any(s => s.SubscriptionId == id))
+            InvokeAsync(async () => { await LoadMineAsync(); StateHasChanged(); });
+    }
+
+    private async Task Buy()
+    {
+        if (selectedVehicleId == null || selectedPlanId == null) return;
+        busy = true;
+        var r = await SubscriptionService.Purchase(new PurchaseSubscriptionRequest
+        {
+            CustomerId = customerId,
+            VehicleId = selectedVehicleId.Value,
+            PlanId = selectedPlanId.Value,
+            Provider = provider
+        });
+        busy = false;
+        Show(r.Message, !r.Success);
+        if (!r.Success || r.Data == null) return;
+
+        // Bước 10: chuyển sang trang VNPay
+        if (!string.IsNullOrEmpty(r.Data.PaymentUrl))
+        {
+            Nav.NavigateTo(r.Data.PaymentUrl, forceLoad: true);
+            return;
+        }
+        await LoadMineAsync();
+    }
+
+    // VNPay thất bại hoặc khách đóng trang VNPay: tạo giao dịch mới cho gói đang chờ (trong hạn 15 phút)
+    private async Task PayVnPay(Guid subscriptionId)
+    {
+        busy = true;
+        var r = await SubscriptionService.CreateVnPayPaymentUrl(customerId, subscriptionId);
+        busy = false;
+        if (r.Success && !string.IsNullOrEmpty(r.Data))
+        {
+            Nav.NavigateTo(r.Data, forceLoad: true);
+            return;
+        }
+        Show(r.Message, true);
+    }
+
+    private async Task Cancel(Guid subscriptionId)
+    {
+        var r = await SubscriptionService.CancelMyPending(customerId, subscriptionId);
+        Show(r.Message, !r.Success);
+        await LoadMineAsync();
+    }
+
+    // Số ngày còn lại của gói đang hiệu lực. Gói gia hạn nối tiếp (bắt đầu trong tương lai) thì báo ngày bắt đầu.
+    private static (string Text, string Css) RemainingText(CustomerSubscriptionDto s)
+    {
+        if (s.Status != SubscriptionStatus.Active || s.StartDate == null || s.EndDate == null)
+            return ("-", "text-muted");
+
+        var now = DateTime.Now;
+        if (s.StartDate.Value > now)
+            return ($"Bắt đầu {s.StartDate.Value:dd/MM} ({s.DurationDays} ngày)", "text-info");
+
+        var left = s.EndDate.Value - now;
+        if (left <= TimeSpan.Zero)
+            return ("Hết hạn hôm nay", "text-danger");
+        if (left.TotalDays < 1)
+            return ($"Còn {Math.Max(1, (int)Math.Ceiling(left.TotalHours))} giờ", "text-danger fw-bold");
+
+        var days = (int)Math.Ceiling(left.TotalDays);
+        // Còn 3 ngày trở xuống thì tô đỏ để nhắc gia hạn
+        return ($"Còn {days} ngày", days <= 3 ? "text-danger fw-bold" : days <= 7 ? "text-warning fw-bold" : "text-success");
+    }
+
+    private static string BadgeClass(string status) => status switch
+    {
+        SubscriptionStatus.Active => "bg-success",
+        SubscriptionStatus.PendingPayment => "bg-warning text-dark",
+        SubscriptionStatus.Expired => "bg-secondary",
+        _ => "bg-dark"
+    };
+
+    private void Show(string text, bool error = false) { message = text; isError = error; }
+
+    public void Dispose() => SubscriptionService.OnSubscriptionChanged -= HandleChanged;
+}

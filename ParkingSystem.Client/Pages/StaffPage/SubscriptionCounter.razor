@@ -1,0 +1,98 @@
+@page "/staff/subscriptions"
+@attribute [Authorize(Roles = "Admin,Staff")]
+@using ParkingSystem.Shared.DTOs
+@using ParkingSystem.Client.Services
+@inject SubscriptionService SubscriptionService
+@implements IDisposable
+
+<PageTitle>Thu tiền vé tháng</PageTitle>
+
+<h3><i class="bi bi-cash-coin"></i> Thu tiền vé tháng tại quầy</h3>
+
+<div class="input-group mb-3" style="max-width: 480px">
+    <input class="form-control" placeholder="Biển số hoặc số điện thoại" @bind="keyword" @bind:event="oninput" />
+    <button class="btn btn-primary" @onclick="Search">Tìm</button>
+</div>
+
+@if (!string.IsNullOrEmpty(message))
+{
+    <div class="alert @(isError ? "alert-danger" : "alert-success")">@message</div>
+}
+
+<table class="table align-middle">
+    <thead class="table-light">
+        <tr><th>Khách</th><th>Xe</th><th>Gói</th><th>Số tiền</th><th>Hạn</th><th>Hình thức</th><th></th></tr>
+    </thead>
+    <tbody>
+        @foreach (var s in pending)
+        {
+            <tr>
+                <td>@s.CustomerName</td>
+                <td>@s.PlateNumber</td>
+                <td>@s.PlanName</td>
+                <td class="fw-bold">@s.PricePaid.ToString("N0") đ</td>
+                <td>@s.PendingExpiresAt?.ToString("HH:mm")</td>
+                <td>
+                    <select class="form-select form-select-sm" @bind="methods[s.SubscriptionId]">
+                        <option value="Cash">Tiền mặt</option>
+                        <option value="Transfer">Chuyển khoản</option>
+                        <option value="Card">Thẻ</option>
+                    </select>
+                </td>
+                <td>
+                    @if (s.PendingProvider == PaymentProvider.Counter)
+                    {
+                        <button class="btn btn-sm btn-success" disabled="@busy" @onclick="() => Confirm(s)">Đã thu tiền</button>
+                    }
+                    else
+                    {
+                        <span class="text-muted small">Khách đang trả online</span>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private string? keyword;
+    private List<CustomerSubscriptionDto> pending = new();
+    private Dictionary<Guid, string> methods = new();
+    private string message = string.Empty;
+    private bool isError, busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        SubscriptionService.OnSubscriptionChanged += HandleChanged;
+        await Search();
+    }
+
+    private async Task Search()
+    {
+        try
+        {
+            pending = await SubscriptionService.FindPending(keyword);
+            foreach (var s in pending) methods.TryAdd(s.SubscriptionId, "Cash");
+        }
+        catch (Exception ex) { message = ex.Message; isError = true; }
+    }
+
+    // Gói mới được mua hoặc vừa được thu ở quầy khác: cập nhật danh sách
+    private void HandleChanged(Guid _) => InvokeAsync(async () => { await Search(); StateHasChanged(); });
+
+    private async Task Confirm(CustomerSubscriptionDto s)
+    {
+        busy = true;
+        var r = await SubscriptionService.ConfirmCounterPayment(new ConfirmCounterPaymentRequest
+        {
+            SubscriptionId = s.SubscriptionId,
+            PaymentMethod = methods[s.SubscriptionId]
+        });
+        busy = false;
+        message = r.Success ? $"{s.PlateNumber}: {r.Message}" : r.Message;
+        isError = !r.Success;
+        await Search();
+    }
+
+    public void Dispose() => SubscriptionService.OnSubscriptionChanged -= HandleChanged;
+}

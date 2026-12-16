@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.EntityFrameworkCore;
 using ParkingSystem.Server.Components;
+using ParkingSystem.Server.Endpoints;
 using ParkingSystem.Server.Hubs;
 using ParkingSystem.Server.Models;
 using ParkingSystem.Server.Services;
@@ -21,6 +22,12 @@ builder.Services.AddDbContext<ParkingManagementContext>(options =>
 });
 
 builder.Services.AddHostedService<NotificationBackgroundService>();
+
+// ============ Subscription & Payment ============
+builder.Services.AddScoped<SubscriptionPaymentService>();
+builder.Services.Configure<VnPayOptions>(builder.Configuration.GetSection("VnPay"));
+builder.Services.AddScoped<VnPayService>();
+builder.Services.AddHostedService<SubscriptionMaintenanceService>();
 
 // ============ JWT Authentication ============
 builder.Services.AddSingleton<JwtTokenService>();
@@ -131,6 +138,9 @@ app.MapRazorComponents<App>()
 
 // Map SignalR hub
 app.MapHub<ParkingHub>("/parkinghub");
+
+// Subscription & Payment: VNPay gọi về qua HTTP (IPN + Return URL)
+app.MapVnPayEndpoints();
 
 
 app.Run();

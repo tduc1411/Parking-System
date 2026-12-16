@@ -65,6 +65,20 @@ public class HubAuthorizationFilter : IHubFilter
         Set(new[] { Customer },
             "ChangePassword", "CreateReport", "RateReport", "RegisterParkingCustomer", "GetSlotsByAreaForCustomer", "GetParkingOverviewForCustomer");
 
+        // ===== Subscription & Payment =====
+        Set(new[] { Admin },
+            "GetAllPlansAdmin", "UpsertPlan", "TogglePlanStatus",
+            "GetAllSubscriptionsAdmin", "CancelSubscriptionAdmin");
+
+        Set(new[] { Admin, Staff },
+            "FindPendingSubscriptions", "ConfirmCounterPayment");
+
+        Set(new[] { Admin, Staff, Customer }, "GetActivePlans", "GetVehicleParkingStatus");
+
+        Set(new[] { Customer },
+            "PurchaseSubscription", "GetMySubscriptions", "CancelMyPendingSubscription",
+            "CreateVnPayPaymentUrl");
+
         return d;
     }
 

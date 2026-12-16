@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using ParkingSystem.Server.Models;
 using ParkingSystem.Shared.DTOs;
+using ParkingSystem.Shared.Validation;
 
 namespace ParkingSystem.Server.Hubs
 {
@@ -24,8 +25,27 @@ namespace ParkingSystem.Server.Hubs
                     .OrderByDescending(pr => pr.CheckInTime)
                     .ToListAsync();
 
+                // Nhân viên check-out = người thu tiền (Payment.CollectedByStaffId), tra tên một lần cho cả danh sách
+                var collectorIds = registrations
+                    .SelectMany(r => r.Payments)
+                    .Where(p => p.CollectedByStaffId.HasValue)
+                    .Select(p => p.CollectedByStaffId!.Value)
+                    .Distinct()
+                    .ToList();
+                var collectorNames = collectorIds.Count == 0
+                    ? new Dictionary<Guid, string>()
+                    : await _context.Staff
+                        .AsNoTracking()
+                        .Where(s => collectorIds.Contains(s.StaffId))
+                        .ToDictionaryAsync(s => s.StaffId, s => s.FullName);
+
                 var histories = registrations.Select(pr =>
                 {
+                    var collectorId = pr.Payments
+                        .OrderByDescending(p => p.PaymentDate)
+                        .Select(p => p.CollectedByStaffId)
+                        .FirstOrDefault(id => id.HasValue);
+
                     var (pricePerHour, totalAmount, isEstimated, paymentMethod, paymentDate) =
                         ResolveRegistrationPricing(pr, priceMap, now);
 
@@ -39,6 +59,9 @@ namespace ParkingSystem.Server.Hubs
                         CheckOutTime = pr.CheckOutTime,
                         Status = pr.Status,
                         StaffName = pr.Staff != null ? pr.Staff.FullName : null,
+                        CheckOutStaffName = collectorId.HasValue && collectorNames.TryGetValue(collectorId.Value, out var name)
+                            ? name
+                            : null,
                         PricePerHour = pricePerHour,
                         TotalAmount = totalAmount,
                         IsEstimated = isEstimated,
@@ -279,6 +302,14 @@ namespace ParkingSystem.Server.Hubs
                             Message = "Vui lòng nhập biển số xe"
                         };
                     }
+
+                    // Kiểm biển số theo loại xe rồi đưa về dạng chuẩn để so trùng đúng
+                    var plateError = PlateNumberRules.Validate(request.PlateNumber, request.VehicleType);
+                    if (plateError != null)
+                    {
+                        return new RegisterParkingResponse { Success = false, Message = plateError };
+                    }
+                    request.PlateNumber = PlateNumberRules.Normalize(request.PlateNumber, request.VehicleType);
 
                     // Kiểm tra biển số đã tồn tại chưa
                     var existingVehicle = await _context.Vehicles
@@ -711,7 +742,14 @@ namespace ParkingSystem.Server.Hubs
                     _context.Customers.Add(customer);
                 }
 
-                // 3. Tìm hoặc tạo xe
+                // 3. Tìm hoặc tạo xe (biển số kiểm theo loại xe, đưa về dạng chuẩn)
+                var plateError = PlateNumberRules.Validate(request.PlateNumber, request.VehicleType);
+                if (plateError != null)
+                {
+                    return new RegisterParkingResponse { Success = false, Message = plateError };
+                }
+                request.PlateNumber = PlateNumberRules.Normalize(request.PlateNumber, request.VehicleType);
+
                 var vehicle = await _context.Vehicles
                     .FirstOrDefaultAsync(v => v.PlateNumber == request.PlateNumber);
 

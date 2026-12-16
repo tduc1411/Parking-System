@@ -387,7 +387,7 @@
                                                         <DataAnnotationsValidator />
                                                         <ValidationSummary />
                                                         <label class="form-label">Biển Số Xe <span class="text-danger">*</span></label>
-                                                        <InputText class="form-control" @bind-Value="vehicleModel.PlateNumber" placeholder="VD: 29A-12345" />
+                                                        <InputText class="form-control" @bind-Value="vehicleModel.PlateNumber" placeholder="Ô tô: 30A-123.45 · Xe máy: 29-B1 123.45" />
                                                         <ValidationMessage For="@(() => vehicleModel.PlateNumber)" />
                                                     </div>
                                                     <div class="col-md-6">
@@ -448,7 +448,7 @@
                                                     <DataAnnotationsValidator />
                                                     <ValidationSummary />
                                                     <label class="form-label">Biển Số Xe <span class="text-danger">*</span></label>
-                                                    <InputText class="form-control" @bind-Value="vehicleModel.PlateNumber" placeholder="VD: 29A-12345" />
+                                                    <InputText class="form-control" @bind-Value="vehicleModel.PlateNumber" placeholder="Ô tô: 30A-123.45 · Xe máy: 29-B1 123.45" />
                                                     <ValidationMessage For="@(() => vehicleModel.PlateNumber)" />
                                                 </div>
                                                 <div class="col-md-6">
@@ -645,6 +645,15 @@
                                     </div>
                                 </div>
 
+                                <!-- Subscription: xe có vé tháng -->
+                                @if (feeCalculation != null && feeCalculation.CoveredBySubscription)
+                                {
+                                    <div class="alert alert-info py-2">
+                                        <i class="bi bi-ticket-perforated"></i> @feeCalculation.SubscriptionNote.
+                                        Tính tiền @feeCalculation.BillableHours giờ trên tổng @feeCalculation.TotalHours giờ.
+                                    </div>
+                                }
+
                                 <!-- Chi tiết tính phí -->
                                 <div class="fee-calculation-card">
                                     <h5 class="mb-3">
@@ -686,7 +695,7 @@
                                     <div class="alert alert-light mb-0">
                                         <small class="text-muted">
                                             <i class="bi bi-info-circle"></i>
-                                            Công thức: @string.Format("{0:N0}", feeCalculation.PricePerHour) đ/giờ × @feeCalculation.TotalHours.ToString("0.00") giờ = @string.Format("{0:N0}", feeCalculation.TotalAmount) đ
+                                            Công thức: @string.Format("{0:N0}", feeCalculation.PricePerHour) đ/giờ × @((feeCalculation.CoveredBySubscription ? feeCalculation.BillableHours : feeCalculation.TotalHours).ToString("0.00")) giờ = @string.Format("{0:N0}", feeCalculation.TotalAmount) đ
                                         </small>
                                     </div>
                                 </div>
@@ -1542,7 +1551,7 @@
                 {
                     // Đang thêm xe mới
                     // validate vehicle model
-                    if (vehicleEditContext == null || !vehicleEditContext.Validate())
+                    if (vehicleEditContext == null || !ValidateVehicleInput())
                     {
                         registrationError = "Vui lòng kiểm tra lại biển số xe";
                         return;
@@ -1565,7 +1574,7 @@
                     return;
                 }
                 // validate vehicle model for new customer
-                if (vehicleEditContext == null || !vehicleEditContext.Validate())
+                if (vehicleEditContext == null || !ValidateVehicleInput())
                 {
                     registrationError = "Vui lòng kiểm tra lại biển số xe";
                     return;
@@ -1627,7 +1636,7 @@
                  {
                      // Thêm xe mới cho customer cũ
                      // ensure vehicle model is valid as a safety net
-                    if (vehicleEditContext != null && !vehicleEditContext.Validate())
+                    if (vehicleEditContext != null && !ValidateVehicleInput())
                     {
                         registrationError = "Biển số xe không hợp lệ";
                         return;
@@ -1641,7 +1650,7 @@
                  // Customer mới
                  request.CustomerName = newCustomerName.Trim();
                  request.CustomerEmail = string.IsNullOrWhiteSpace(newCustomerEmail) ? null : newCustomerEmail.Trim();
-                 if (vehicleEditContext != null && !vehicleEditContext.Validate())
+                 if (vehicleEditContext != null && !ValidateVehicleInput())
                  {
                      registrationError = "Biển số xe không hợp lệ";
                      return;
@@ -1794,21 +1803,34 @@
     private VehicleInputModel vehicleModel = new VehicleInputModel();
     private EditContext? vehicleEditContext;
 
-    private string NormalizePlate(string? input)
+    // Kiểm biển số theo loại xe đang chọn
+    private bool ValidateVehicleInput()
     {
-        if (string.IsNullOrWhiteSpace(input)) return string.Empty;
-        var s = input!.Trim().ToUpperInvariant();
-        // remove spaces and dots, normalize single dash
-        s = s.Replace(" ", "").Replace(".", "");
-        return s;
+        if (vehicleEditContext == null) return false;
+        vehicleModel.VehicleType = newVehicleType;
+        return vehicleEditContext.Validate();
     }
 
-    public class VehicleInputModel
+    // Đưa biển số về dạng chuẩn theo loại xe đang chọn: 30A-12345 (ô tô), 29B1-12345 (xe máy)
+    private string NormalizePlate(string? input) =>
+        ParkingSystem.Shared.Validation.PlateNumberRules.Normalize(input, newVehicleType);
+
+    public class VehicleInputModel : System.ComponentModel.DataAnnotations.IValidatableObject
     {
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Vui lòng nhập biển số xe")] 
-        [System.ComponentModel.DataAnnotations.RegularExpression(@"^[0-9]{2,3}[A-Za-z]{1,2}[-\s]?[0-9]{3,5}(?:[.\s]?[0-9]{2})?$", ErrorMessage = "Biển số không hợp lệ. Ví dụ: 29A-12345 hoặc 30A-123.45")]
-        [System.ComponentModel.DataAnnotations.StringLength(15, ErrorMessage = "Biển số quá dài")]
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Vui lòng nhập biển số xe")]
+        [System.ComponentModel.DataAnnotations.StringLength(20, ErrorMessage = "Biển số quá dài")]
         public string PlateNumber { get; set; } = string.Empty;
+
+        // Gán từ newVehicleType trước khi Validate(): ô tô và xe máy có định dạng biển khác nhau
+        public string? VehicleType { get; set; }
+
+        public IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult> Validate(
+            System.ComponentModel.DataAnnotations.ValidationContext validationContext)
+        {
+            var error = ParkingSystem.Shared.Validation.PlateNumberRules.Validate(PlateNumber, VehicleType);
+            if (error != null)
+                yield return new System.ComponentModel.DataAnnotations.ValidationResult(error, new[] { nameof(PlateNumber) });
+        }
     }
 }
 

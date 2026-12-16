@@ -322,6 +322,21 @@ namespace ParkingSystem.Client.Services
         }
 
 // Lấy chi tiết xe
+        // Chi tiết xe: đang đỗ hay không, đỗ từ bao giờ, phí tạm tính (server tính, đã trừ vé tháng)
+        public async Task<ParkingSystem.Shared.DTOs.VehicleParkingStatusDto> GetVehicleParkingStatus(Guid vehicleId)
+        {
+            EnsureConnected();
+            try
+            {
+                return await HubConnection!.InvokeAsync<ParkingSystem.Shared.DTOs.VehicleParkingStatusDto>("GetVehicleParkingStatus", vehicleId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting vehicle parking status");
+                throw;
+            }
+        }
+
         public async Task<ParkingSystem.Shared.Models.Vehicle?> GetVehicleDetails(Guid vehicleId)
         {
             EnsureConnected();
