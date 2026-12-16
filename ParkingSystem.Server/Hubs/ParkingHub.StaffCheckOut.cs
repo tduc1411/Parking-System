@@ -252,6 +252,8 @@ namespace ParkingSystem.Server.Hubs
                 };
                 await Clients.All.SendAsync("OnSlotUpdated", updatedSlot);
                 await NotifyShiftRevenueUpdatedSafelyAsync(collectedByStaffId, shiftId);
+                if (serverAmount > 0)
+                    await NotifyAdminRevenueUpdatedSafelyAsync();
 
                 return response;
             }

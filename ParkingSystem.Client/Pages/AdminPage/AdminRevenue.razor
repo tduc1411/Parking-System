@@ -1,0 +1,358 @@
+@page "/admin/revenue"
+@attribute [Authorize(Roles = "Admin")]
+@using ParkingSystem.Shared.DTOs
+@using ParkingSystem.Client.Services
+@inject AdminService AdminService
+@implements IDisposable
+
+<PageTitle>Quản lý doanh thu - Admin</PageTitle>
+
+<div class="container-fluid revenue-page py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <div class="text-muted small fw-semibold text-uppercase mb-1">Admin / Báo cáo tài chính</div>
+            <h3 class="fw-bold mb-1"><i class="bi bi-cash-coin text-success me-2"></i>Quản lý doanh thu</h3>
+            <div class="text-muted">Theo dõi doanh thu bãi xe, vé tháng và hiệu suất thu tiền của nhân viên.</div>
+        </div>
+        <button class="btn btn-outline-primary" @onclick="LoadAsync" disabled="loading">
+            <i class="bi bi-arrow-clockwise me-1"></i> Làm mới
+        </button>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@errorMessage
+            <button type="button" class="btn-close" @onclick="() => errorMessage = string.Empty"></button>
+        </div>
+    }
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <div class="d-flex align-items-center gap-2 mb-3">
+                <i class="bi bi-funnel text-primary"></i>
+                <h6 class="fw-bold mb-0">Bộ lọc thời gian</h6>
+            </div>
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-4 col-lg-3">
+                    <label class="form-label small fw-semibold">Từ ngày</label>
+                    <InputDate @bind-Value="fromDate" class="form-control" />
+                </div>
+                <div class="col-12 col-md-4 col-lg-3">
+                    <label class="form-label small fw-semibold">Đến ngày</label>
+                    <InputDate @bind-Value="toDate" class="form-control" />
+                </div>
+                <div class="col-12 col-lg-6 d-flex flex-wrap gap-2">
+                    <button class="btn btn-primary" @onclick="LoadAsync" disabled="loading">
+                        <i class="bi bi-search me-1"></i> Áp dụng
+                    </button>
+                    <button class="btn btn-outline-secondary" @onclick="SetToday" disabled="loading">Hôm nay</button>
+                    <button class="btn btn-outline-secondary" @onclick="SetCurrentMonth" disabled="loading">Tháng này</button>
+                    <button class="btn btn-outline-secondary" @onclick="SetAllTime" disabled="loading">Toàn thời gian</button>
+                </div>
+            </div>
+            <div class="form-text mt-2">Doanh thu được tính theo ngày ghi nhận thanh toán. Chỉ các Payment đã được lưu thành công mới được thống kê.</div>
+        </div>
+    </div>
+
+    @if (loading && report == null)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status"></div>
+            <div class="text-muted mt-2">Đang tải dữ liệu doanh thu...</div>
+        </div>
+    }
+    else if (report != null)
+    {
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <h5 class="fw-bold mb-0">Tổng quan doanh thu</h5>
+            <span class="text-muted small">
+                @if (report.FromDate.HasValue || report.ToDate.HasValue)
+                {
+                    @((report.FromDate?.ToString("dd/MM/yyyy") ?? "Đầu kỳ"))<text> – </text>@((report.ToDate?.ToString("dd/MM/yyyy") ?? "Hiện tại"))
+                }
+                else
+                {
+                    <text>Toàn bộ thời gian</text>
+                }
+            </span>
+        </div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-12 col-sm-6 col-xl-3">
+                <div class="revenue-card revenue-total h-100">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="revenue-label">Tổng doanh thu</div>
+                            <div class="revenue-value">@Money(report.TotalRevenue)</div>
+                        </div>
+                        <div class="revenue-icon"><i class="bi bi-wallet2"></i></div>
+                    </div>
+                    <div class="revenue-foot">@report.TransactionCount.ToString("N0") giao dịch thành công</div>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-xl-3">
+                <div class="revenue-card revenue-parking h-100">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="revenue-label">Doanh thu gửi xe</div>
+                            <div class="revenue-value">@Money(report.ParkingRevenue)</div>
+                        </div>
+                        <div class="revenue-icon"><i class="bi bi-car-front-fill"></i></div>
+                    </div>
+                    <div class="revenue-foot">@report.ParkingTransactionCount.ToString("N0") lượt thanh toán</div>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-xl-3">
+                <div class="revenue-card revenue-subscription h-100">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="revenue-label">Doanh thu vé tháng</div>
+                            <div class="revenue-value">@Money(report.SubscriptionRevenue)</div>
+                        </div>
+                        <div class="revenue-icon"><i class="bi bi-ticket-perforated-fill"></i></div>
+                    </div>
+                    <div class="revenue-foot">@report.SubscriptionTransactionCount.ToString("N0") lượt thanh toán</div>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-xl-3">
+                <div class="revenue-card revenue-online h-100">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="revenue-label">Thanh toán VNPay</div>
+                            <div class="revenue-value">@Money(report.OnlineRevenue)</div>
+                        </div>
+                        <div class="revenue-icon"><i class="bi bi-globe2"></i></div>
+                    </div>
+                    <div class="revenue-foot">@report.OnlineTransactionCount.ToString("N0") giao dịch online</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-12 col-lg-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <h6 class="fw-bold mb-3"><i class="bi bi-pie-chart me-2 text-primary"></i>Phân loại nguồn thu</h6>
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">Tại quầy</span>
+                            <strong>@Money(report.CounterRevenue)</strong>
+                        </div>
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">Trực tiếp do nhân viên thu</span>
+                            <strong class="text-success">@Money(report.StaffCollectedRevenue)</strong>
+                        </div>
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">Tại quầy chưa gắn nhân viên</span>
+                            <strong>@Money(report.UnassignedCounterRevenue)</strong>
+                        </div>
+                        <div class="d-flex justify-content-between py-2">
+                            <span class="text-muted">VNPay online</span>
+                            <strong class="text-primary">@Money(report.OnlineRevenue)</strong>
+                        </div>
+                        @if (report.OtherRevenue > 0)
+                        {
+                            <div class="alert alert-warning small mt-3 mb-0">
+                                Có @Money(report.OtherRevenue) chưa được phân loại theo gửi xe hoặc vé tháng. Vui lòng kiểm tra dữ liệu Payment.
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-lg-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <h6 class="fw-bold mb-3"><i class="bi bi-info-circle me-2 text-primary"></i>Quy tắc thống kê</h6>
+                        <div class="small text-muted mb-2">Tổng doanh thu là tổng các bản ghi trong bảng Payment theo khoảng thời gian đã chọn.</div>
+                        <ul class="small text-muted ps-3 mb-0">
+                            <li>VNPay được tính là thanh toán online, không gán cho nhân viên.</li>
+                            <li>Doanh thu nhân viên dựa trên CollectedByStaffId, không dựa trên nhân viên tiếp nhận xe.</li>
+                            <li>Payment cũ chưa gắn nhân viên được hiển thị riêng, không tự gán cho Staff.</li>
+                            <li>Giao dịch Pending/Failed trong PaymentTransaction không được tính vào doanh thu.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+                    <div>
+                        <h5 class="fw-bold mb-1"><i class="bi bi-people-fill text-primary me-2"></i>Doanh thu từng nhân viên</h5>
+                        <div class="text-muted small">Thống kê các khoản đã được ghi nhận cho nhân viên trực tiếp thu tiền.</div>
+                    </div>
+                    <div class="input-group" style="max-width: 320px;">
+                        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                        <input class="form-control" placeholder="Tìm nhân viên..." @bind="staffKeyword" @bind:event="oninput" />
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="min-width: 220px;">Nhân viên</th>
+                                <th class="text-end">Tổng doanh thu</th>
+                                <th class="text-end">Gửi xe</th>
+                                <th class="text-end">Vé tháng</th>
+                                <th class="text-center">Giao dịch</th>
+                                <th style="min-width: 150px;">Tỷ trọng trong doanh thu NV</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (FilteredStaff.Any())
+                            {
+                                @foreach (var staff in FilteredStaff)
+                                {
+                                    var width = StaffBarWidth(staff.TotalRevenue);
+                                    <tr>
+                                        <td>
+                                            <div class="fw-semibold">@staff.StaffName</div>
+                                            <div class="text-muted small">@staff.Username</div>
+                                        </td>
+                                        <td class="text-end fw-bold">@Money(staff.TotalRevenue)</td>
+                                        <td class="text-end">@Money(staff.ParkingRevenue)</td>
+                                        <td class="text-end">@Money(staff.SubscriptionRevenue)</td>
+                                        <td class="text-center"><span class="badge rounded-pill bg-light text-dark">@staff.TransactionCount</span></td>
+                                        <td>
+                                            <div class="progress" style="height: 8px;" aria-label="Tỷ trọng doanh thu">
+                                                <div class="progress-bar bg-success" role="progressbar" style="width: @width"></div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                            else
+                            {
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted py-5">
+                                        <i class="bi bi-search fs-3 d-block mb-2"></i>
+                                        Không tìm thấy nhân viên phù hợp.
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot class="table-light">
+                            <tr>
+                                <th>Tổng nhân viên đang hiển thị</th>
+                                <th class="text-end">@Money(FilteredStaff.Sum(s => s.TotalRevenue))</th>
+                                <th class="text-end">@Money(FilteredStaff.Sum(s => s.ParkingRevenue))</th>
+                                <th class="text-end">@Money(FilteredStaff.Sum(s => s.SubscriptionRevenue))</th>
+                                <th class="text-center">@FilteredStaff.Sum(s => s.TransactionCount)</th>
+                                <th></th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <div class="small text-muted mt-3">
+                    Tổng doanh thu nhân viên: <strong>@Money(report.StaffCollectedRevenue)</strong> ·
+                    Chưa gắn nhân viên tại quầy: <strong>@Money(report.UnassignedCounterRevenue)</strong>
+                </div>
+            </div>
+        </div>
+    }
+    else if (!loading)
+    {
+        <div class="alert alert-info">Chưa có dữ liệu báo cáo.</div>
+    }
+</div>
+
+<style>
+    .revenue-page { color: #1f2937; }
+    .revenue-card { border-radius: 14px; padding: 1.25rem; border: 1px solid rgba(15, 23, 42, .06); box-shadow: 0 4px 14px rgba(15, 23, 42, .04); }
+    .revenue-total { background: linear-gradient(135deg, #e8f8ef, #ffffff); }
+    .revenue-parking { background: linear-gradient(135deg, #eaf2ff, #ffffff); }
+    .revenue-subscription { background: linear-gradient(135deg, #f3edff, #ffffff); }
+    .revenue-online { background: linear-gradient(135deg, #e7f7fb, #ffffff); }
+    .revenue-label { color: #64748b; font-size: .85rem; font-weight: 600; margin-bottom: .55rem; }
+    .revenue-value { color: #111827; font-size: clamp(1.15rem, 2vw, 1.55rem); font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+    .revenue-foot { color: #64748b; font-size: .78rem; margin-top: .85rem; }
+    .revenue-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; background: rgba(255,255,255,.8); color: #2563eb; font-size: 1.2rem; }
+</style>
+
+@code {
+    private AdminRevenueReportDto? report;
+    private DateTime? fromDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private DateTime? toDate = DateTime.Today;
+    private string staffKeyword = string.Empty;
+    private string errorMessage = string.Empty;
+    private bool loading;
+
+    private List<StaffRevenueDto> FilteredStaff => (report?.StaffRevenues ?? new List<StaffRevenueDto>())
+        .Where(s => string.IsNullOrWhiteSpace(staffKeyword)
+            || s.StaffName.Contains(staffKeyword.Trim(), StringComparison.OrdinalIgnoreCase)
+            || s.Username.Contains(staffKeyword.Trim(), StringComparison.OrdinalIgnoreCase))
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        AdminService.OnRevenueUpdated += HandleRevenueUpdated;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (fromDate.HasValue && toDate.HasValue && fromDate.Value.Date > toDate.Value.Date)
+        {
+            errorMessage = "Ngày bắt đầu không được lớn hơn ngày kết thúc.";
+            return;
+        }
+
+        loading = true;
+        errorMessage = string.Empty;
+        try
+        {
+            report = await AdminService.GetAdminRevenueReport(fromDate, toDate);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            loading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task SetToday()
+    {
+        fromDate = DateTime.Today;
+        toDate = DateTime.Today;
+        await LoadAsync();
+    }
+
+    private async Task SetCurrentMonth()
+    {
+        fromDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        toDate = DateTime.Today;
+        await LoadAsync();
+    }
+
+    private async Task SetAllTime()
+    {
+        fromDate = null;
+        toDate = null;
+        await LoadAsync();
+    }
+
+    private void HandleRevenueUpdated()
+    {
+        _ = InvokeAsync(async () => await LoadAsync());
+    }
+
+    private string StaffBarWidth(decimal revenue)
+    {
+        var max = FilteredStaff.Select(s => s.TotalRevenue).DefaultIfEmpty(0m).Max();
+        if (max <= 0m) return "0%";
+        return $"{Math.Clamp((double)(revenue / max * 100m), 0d, 100d):0.#}%";
+    }
+
+    private static string Money(decimal value) => $"{value:N0} đ";
+
+    public void Dispose()
+    {
+        AdminService.OnRevenueUpdated -= HandleRevenueUpdated;
+    }
+}

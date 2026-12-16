@@ -1,8 +1,8 @@
-﻿using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.SignalR.Client;
 using ParkingSystem.Shared.Models;
 using ParkingSystem.Shared.DTOs;
 using Microsoft.Extensions.Logging;
-using ParkingSystem.Shared.DTOs;
 
 namespace ParkingSystem.Client.Services
 {
@@ -15,6 +15,7 @@ namespace ParkingSystem.Client.Services
         public bool IsConnected => Connection?.State == HubConnectionState.Connected;
         public event Action<Guid>? OnPriceDeleted;
         public event Action<ParkingPriceDto>? OnPriceUpdated;
+        public event Action? OnRevenueUpdated;
         public AdminService(ISignalRConnectionService signalRConnectionService, ILogger<AdminService> logger)
         {
             _signalRConnectionService = signalRConnectionService;
@@ -37,6 +38,12 @@ namespace ParkingSystem.Client.Services
             {
                 _logger.LogInformation($"[Real-time] Slot updated");
                 OnPriceDeleted?.Invoke(priceId);
+            });
+
+            Connection.On("OnRevenueUpdated", () =>
+            {
+                _logger.LogInformation("[Real-time] Revenue updated");
+                OnRevenueUpdated?.Invoke();
             });
         }
 
@@ -67,6 +74,31 @@ namespace ParkingSystem.Client.Services
             {
                 _logger.LogError(ex, "Failed to reconnect SignalR");
                 return false;
+            }
+        }
+
+        // ============ ADMIN REVENUE REPORT ============
+
+        public async Task<AdminRevenueReportDto> GetAdminRevenueReport(DateTime? fromDate, DateTime? toDate)
+        {
+            EnsureConnected();
+            try
+            {
+                return await Connection.InvokeAsync<AdminRevenueReportDto>(
+                    "GetAdminRevenueReport", fromDate, toDate);
+            }
+            catch (HubException ex)
+            {
+                var message = ex.Message;
+                const string marker = "HubException: ";
+                var index = message.IndexOf(marker, StringComparison.Ordinal);
+                if (index >= 0) message = message[(index + marker.Length)..];
+                throw new InvalidOperationException(message, ex);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting admin revenue report");
+                throw;
             }
         }
 

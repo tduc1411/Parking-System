@@ -1139,6 +1139,8 @@ namespace ParkingSystem.Server.Hubs
                 // Broadcast to all clients
                 await Clients.All.SendAsync("OnSlotCheckedOut", slotId);
                 await NotifyShiftRevenueUpdatedSafelyAsync(collectedByStaffId, shiftId);
+                if (fee > 0)
+                    await NotifyAdminRevenueUpdatedSafelyAsync();
 
                 return response;
             }

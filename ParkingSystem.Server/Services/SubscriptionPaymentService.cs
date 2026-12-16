@@ -190,6 +190,14 @@ public class SubscriptionPaymentService
         await tx.CommitAsync();
 
         await NotifyAsync(sub.SubscriptionId);   // gửi SAU khi commit
+        try
+        {
+            await _hub.Clients.Group("Admin").SendAsync("OnRevenueUpdated");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Không thể gửi cập nhật doanh thu sau thanh toán gói {SubscriptionId}", sub.SubscriptionId);
+        }
         return ServiceResult<bool>.Ok(true, $"Gói đã kích hoạt đến {end:dd/MM/yyyy HH:mm}");
     }
 

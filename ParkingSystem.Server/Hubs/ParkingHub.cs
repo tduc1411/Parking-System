@@ -100,6 +100,22 @@ namespace ParkingSystem.Server.Hubs
             }
         }
 
+        /// <summary>
+        /// Báo cho các màn hình Admin tải lại báo cáo khi có Payment mới.
+        /// Không để lỗi gửi SignalR ảnh hưởng đến giao dịch đã commit.
+        /// </summary>
+        private async Task NotifyAdminRevenueUpdatedSafelyAsync()
+        {
+            try
+            {
+                await Clients.Group("Admin").SendAsync("OnRevenueUpdated");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Không thể gửi sự kiện cập nhật báo cáo doanh thu Admin");
+            }
+        }
+
         private static readonly HashSet<string> ValidSlotStatuses =
             new(StringComparer.Ordinal) { "Available", "InUse", "Maintenance", "Reserved" };
 

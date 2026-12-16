@@ -34,7 +34,7 @@ public class HubAuthorizationFilter : IHubFilter
         // Chỉ Admin
         Set(new[] { Admin },
             "GetAllReports", "GetAllStaff", "AssignReportToStaff", "ChangePriority", "ReassignReport",
-            "GetAdminStatistics", "GetAllPricesAdmin", "UpsertPrice", "DeletePrice", "TogglePriceStatus",
+            "GetAdminStatistics", "GetAdminRevenueReport", "GetAllPricesAdmin", "UpsertPrice", "DeletePrice", "TogglePriceStatus",
             "CreateSlot", "BulkCreateSlots", "UpdateSlot", "DeleteSlot", "BulkDeleteSlots",
             "GetAllStaffs", "CreateStaff", "UpdateStaff", "DeleteStaff",
             "GetShiftSchedule", "AssignStaffShift", "BulkAssignShifts", "UpdateShiftStatus", "DeleteStaffShift", "QuickUpdateStaffDefaultShift",
