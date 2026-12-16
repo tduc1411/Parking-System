@@ -50,7 +50,8 @@ public class ParkingHistoryDto
     public DateTime CheckInTime { get; set; }
     public DateTime? CheckOutTime { get; set; }
     public string Status { get; set; } = string.Empty; // InUse, CheckedOut
-    public string? StaffName { get; set; }
+    public string? StaffName { get; set; }          // nhân viên nhận xe (check-in), null nếu khách tự đặt
+    public string? CheckOutStaffName { get; set; }  // nhân viên thu tiền khi check-out (lấy từ Payment.CollectedByStaffId)
     public decimal PricePerHour { get; set; }
     public decimal TotalAmount { get; set; }
     public bool IsEstimated { get; set; }
