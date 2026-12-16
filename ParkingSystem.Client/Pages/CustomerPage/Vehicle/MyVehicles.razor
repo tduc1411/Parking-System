@@ -4,6 +4,7 @@
 @using ParkingSystem.Client.Services
 @using System.Security.Claims
 @inject CustomerService CustomerService
+@inject SlotService SlotService
 @inject AuthenticationStateProvider AuthStateProvider
 @inject IJSRuntime JSRuntime
 @implements IAsyncDisposable
@@ -64,7 +65,8 @@
             @foreach (var vehicle in vehicles)
             {
                 <div class="col-md-6 col-lg-4 mb-4">
-                    <div class="card h-100 shadow-sm">
+                    <div class="card h-100 shadow-sm vehicle-card" role="button" title="Xem chi tiết xe"
+                         @onclick="() => ShowVehicleDetail(vehicle)">
                         <div class="card-body">
                             <div class="d-flex justify-content-between align-items-start mb-3">
                                 <div>
@@ -74,11 +76,11 @@
                                     <span class="badge bg-info">@(vehicle.VehicleType ?? "Chưa xác định")</span>
                                 </div>
                                 <div class="btn-group btn-group-sm">
-                                    <button class="btn btn-outline-primary" @onclick="() => EditVehicle(vehicle)" title="Sửa">
+                                    <button class="btn btn-outline-primary" @onclick="() => EditVehicle(vehicle)" @onclick:stopPropagation="true" title="Sửa">
                                         <i class="bi bi-pencil"></i>
                                     </button>
                                     <button class="btn btn-outline-danger" 
-                                            @onclick="() => ConfirmDeleteVehicle(vehicle)"
+                                            @onclick="() => ConfirmDeleteVehicle(vehicle)" @onclick:stopPropagation="true"
                                             title="@(vehicle.ParkingRegistrations.Any(pr => pr.Status == "Active" && pr.CheckOutTime == null) ? "Không thể xóa xe đang đỗ" : "Xóa")"
                                             disabled="@vehicle.HasActiveParking">
                                         <i class="bi bi-trash"></i>
@@ -91,6 +93,9 @@
                             <div class="small text-muted">
                                 <i class="bi bi-clock-history"></i> 
                                 Số lần đỗ: <strong>@vehicle.ParkingRegistrations.Count</strong>
+                            </div>
+                            <div class="small text-primary mt-1">
+                                <i class="bi bi-info-circle"></i> Bấm để xem chi tiết
                             </div>
                         </div>
                     </div>
@@ -124,21 +129,26 @@
                         <DataAnnotationsValidator />
                         <ValidationSummary />
                         <div class="mb-3">
-                            <label class="form-label">Biển số xe <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control" @bind="currentVehicle.PlateNumber"
-                                   placeholder="Ví dụ: 30A-12345" required/>
-                            <ValidationMessage For="@(() => currentVehicle.PlateNumber)"/>
-                        </div>
-
-                        <div class="mb-3">
                             <label class="form-label">Loại xe <span class="text-danger">*</span></label>
                             <select class="form-select" @bind="currentVehicle.VehicleType" required>
                                 <option value="">-- Chọn loại xe --</option>
-                                <option value="Xe máy">Xe máy</option>
-                                <option value="Ô tô">Ô tô</option>
-                                <option value="Xe đạp điện">Xe đạp điện</option>
-                                <option value="Xe tải">Xe tải</option>
+                                @* Loại xe lấy từ bảng giá để khớp với gói vé tháng và tính phí đúng giá *@
+                                @foreach (var t in vehicleTypes)
+                                {
+                                    <option value="@t">@t</option>
+                                }
+                                @if (!string.IsNullOrEmpty(currentVehicle.VehicleType) && !vehicleTypes.Contains(currentVehicle.VehicleType))
+                                {
+                                    <option value="@currentVehicle.VehicleType">@currentVehicle.VehicleType (cũ)</option>
+                                }
                             </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Biển số xe <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" @bind="currentVehicle.PlateNumber"
+                                   placeholder="@PlatePlaceholder" required/>
+                            <ValidationMessage For="@(() => currentVehicle.PlateNumber)"/>
                         </div>
 
                         <div class="modal-footer">
@@ -158,6 +168,130 @@
     </div>
 }
 
+@* Modal chi tiết xe: đang đỗ hay không, đỗ từ bao giờ, phí tạm tính *@
+@if (showDetailModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);" @onclick="CloseDetail">
+        <div class="modal-dialog modal-dialog-centered" @onclick:stopPropagation="true">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="bi bi-card-text"></i> Chi tiết xe @(detail?.PlateNumber)
+                    </h5>
+                    <button type="button" class="btn-close" @onclick="CloseDetail"></button>
+                </div>
+                <div class="modal-body">
+                    @if (detailLoading)
+                    {
+                        <div class="text-center py-4"><div class="spinner-border text-primary"></div></div>
+                    }
+                    else if (!string.IsNullOrEmpty(detailError))
+                    {
+                        <div class="alert alert-danger mb-0">@detailError</div>
+                    }
+                    else if (detail != null)
+                    {
+                        <div class="mb-3">
+                            <span class="badge bg-info me-1">@(detail.VehicleType ?? "Chưa xác định")</span>
+                            @if (detail.IsParked)
+                            {
+                                <span class="badge bg-success"><i class="bi bi-p-circle"></i> Đang đỗ</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Không đỗ trong bãi</span>
+                            }
+                            @if (detail.HasActiveSubscription)
+                            {
+                                <span class="badge bg-primary ms-1"><i class="bi bi-ticket-perforated"></i> Vé tháng đến @(detail.SubscriptionEndDate?.ToString("dd/MM/yyyy HH:mm"))</span>
+                            }
+                        </div>
+
+                        @if (detail.IsParked)
+                        {
+                            <ul class="list-group mb-3">
+                                <li class="list-group-item d-flex justify-content-between">
+                                    <span>Chỗ đỗ</span><strong>@(detail.SlotCode ?? "-")</strong>
+                                </li>
+                                <li class="list-group-item d-flex justify-content-between">
+                                    <span>Vào bãi lúc</span><strong>@(detail.CheckInTime?.ToString("dd/MM/yyyy HH:mm"))</strong>
+                                </li>
+                                <li class="list-group-item d-flex justify-content-between">
+                                    <span>Đã đỗ</span><strong>@detail.DurationDisplay</strong>
+                                </li>
+                                <li class="list-group-item d-flex justify-content-between">
+                                    <span>Đơn giá</span><strong>@detail.PricePerHour.ToString("N0") đ/giờ</strong>
+                                </li>
+                                @if (detail.CoveredHours > 0)
+                                {
+                                    <li class="list-group-item d-flex justify-content-between">
+                                        <span>Vé tháng miễn phí</span><strong class="text-primary">@detail.CoveredHours.ToString("0.##") giờ</strong>
+                                    </li>
+                                }
+                                <li class="list-group-item d-flex justify-content-between">
+                                    <span>Số giờ tính tiền</span><strong>@detail.BillableHours.ToString("0.##") giờ</strong>
+                                </li>
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <span>Phí tạm tính</span>
+                                    <strong class="text-danger fs-5">@detail.EstimatedFee.ToString("N0") đ</strong>
+                                </li>
+                            </ul>
+                            <small class="text-muted d-block mb-3">
+                                <i class="bi bi-info-circle"></i>
+                                Phí tính đến @detail.CalculatedAt.ToString("HH:mm:ss"); số tiền thực tế chốt lúc nhân viên check-out.
+                            </small>
+                        }
+                        else
+                        {
+                            <ul class="list-group mb-3">
+                                <li class="list-group-item d-flex justify-content-between">
+                                    <span>Đơn giá khi gửi</span><strong>@detail.PricePerHour.ToString("N0") đ/giờ</strong>
+                                </li>
+                            </ul>
+                        }
+
+                        <h6 class="text-muted">Lịch sử</h6>
+                        <ul class="list-group">
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span>Số lần đỗ</span><strong>@detail.TotalParkings</strong>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span>Lần ra bãi gần nhất</span>
+                                <strong>@(detail.LastCheckOutTime?.ToString("dd/MM/yyyy HH:mm") ?? "-")@(detail.LastAmount != null ? $" · {detail.LastAmount.Value:N0} đ" : "")</strong>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span>Tổng đã trả (gửi xe)</span><strong>@detail.TotalSpent.ToString("N0") đ</strong>
+                            </li>
+                        </ul>
+                    }
+                </div>
+                <div class="modal-footer">
+                    @if (detail != null && !detail.IsParked)
+                    {
+                        <a href="/slots" class="btn btn-outline-success me-auto"><i class="bi bi-p-square"></i> Đặt chỗ</a>
+                    }
+                    @if (detail != null && !detail.HasActiveSubscription)
+                    {
+                        <a href="/customer/subscriptions" class="btn btn-outline-primary"><i class="bi bi-ticket-perforated"></i> Mua vé tháng</a>
+                    }
+                    @if (detail?.IsParked == true)
+                    {
+                        <button class="btn btn-outline-secondary" @onclick="RefreshDetail" disabled="@detailLoading">
+                            <i class="bi bi-arrow-clockwise"></i> Tính lại
+                        </button>
+                    }
+                    <button type="button" class="btn btn-secondary" @onclick="CloseDetail">Đóng</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<style>
+    .vehicle-card { cursor: pointer; transition: box-shadow .15s, transform .15s; }
+    .vehicle-card:hover { box-shadow: 0 .5rem 1rem rgba(0,0,0,.15) !important; transform: translateY(-2px); }
+</style>
+
 @code {
     private List<Vehicle> vehicles = new();
     private Vehicle currentVehicle = new();
@@ -169,6 +303,46 @@
     private string successMessage = string.Empty;
     private Guid currentCustomerId;
     private bool hasActiveParking = false;
+    private List<string> vehicleTypes = new();
+
+    // Chi tiết xe
+    private bool showDetailModal;
+    private bool detailLoading;
+    private string detailError = string.Empty;
+    private ParkingSystem.Shared.DTOs.VehicleParkingStatusDto? detail;
+    private Guid detailVehicleId;
+
+    private async Task ShowVehicleDetail(Vehicle vehicle)
+    {
+        detailVehicleId = vehicle.VehicleId;
+        detail = null;
+        showDetailModal = true;
+        await RefreshDetail();
+    }
+
+    private async Task RefreshDetail()
+    {
+        detailLoading = true;
+        detailError = string.Empty;
+        try
+        {
+            detail = await CustomerService.GetVehicleParkingStatus(detailVehicleId);
+        }
+        catch (Exception ex)
+        {
+            detailError = $"Không tải được chi tiết xe: {ex.Message}";
+        }
+        finally
+        {
+            detailLoading = false;
+        }
+    }
+
+    private void CloseDetail()
+    {
+        showDetailModal = false;
+        detail = null;
+    }
     protected override async Task OnInitializedAsync()
     {
         try
@@ -186,6 +360,21 @@
                 CustomerService.OnVehicleAdded += HandleVehicleAdded;
                 CustomerService.OnVehicleUpdated += HandleVehicleUpdated;
                 CustomerService.OnVehicleDeleted += HandleVehicleDeleted;
+
+                // Loại xe lấy từ bảng giá (khớp với VehicleType của gói vé tháng)
+                try
+                {
+                    vehicleTypes = (await SlotService.GetParkingPrices())
+                        .Select(p => p.VehicleType)
+                        .Where(t => !string.IsNullOrWhiteSpace(t))
+                        .Distinct()
+                        .OrderBy(t => t)
+                        .ToList();
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Không tải được bảng giá: {ex.Message}");
+                }
 
                 // Load vehicles
                 await LoadVehicles();
@@ -248,14 +437,18 @@
         currentVehicle = new();
         errorMessage = string.Empty;
     }
-    private string NormalizePlate(string? input)
+    // Đưa biển số về dạng chuẩn theo loại xe: 30A-12345 (ô tô), 29B1-12345 (xe máy)
+    private string NormalizePlate(string? input) =>
+        ParkingSystem.Shared.Validation.PlateNumberRules.Normalize(input, currentVehicle.VehicleType);
+
+    // Gợi ý định dạng đổi theo loại xe đang chọn
+    private string PlatePlaceholder => ParkingSystem.Shared.Validation.PlateNumberRules.GetCategory(currentVehicle.VehicleType) switch
     {
-        if (string.IsNullOrWhiteSpace(input)) return string.Empty;
-        var s = input!.Trim().ToUpperInvariant();
-        // keep existing dash if present, remove spaces and dots
-        s = s.Replace(" ", "").Replace(".", "");
-        return s;
-    }
+        ParkingSystem.Shared.Validation.PlateCategory.Car => "VD: 30A-123.45",
+        ParkingSystem.Shared.Validation.PlateCategory.Motorbike => "VD: 29-B1 123.45 hoặc 59AB-123.45",
+        ParkingSystem.Shared.Validation.PlateCategory.NoPlate => "Xe đạp: nhập mã nhận dạng, VD: XD-001",
+        _ => "Chọn loại xe trước, VD: 30A-123.45"
+    };
     private async Task SaveVehicle()
     {
         try

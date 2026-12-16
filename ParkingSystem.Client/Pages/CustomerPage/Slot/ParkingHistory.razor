@@ -300,11 +300,15 @@
                         </li>
                         <li class="list-group-item d-flex justify-content-between">
                             <span>Thanh toán</span>
-                            <strong>@(selectedHistory.PaymentMethod ?? "Chưa thanh toán")</strong>
+                            <strong>@PaymentText(selectedHistory)</strong>
                         </li>
                         <li class="list-group-item d-flex justify-content-between">
-                            <span>Nhân viên xử lý</span>
-                            <strong>@(selectedHistory.StaffName ?? "-")</strong>
+                            <span>Nhân viên check-in</span>
+                            <strong>@(selectedHistory.StaffName ?? "Khách tự đặt")</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Nhân viên check-out</span>
+                            <strong>@CheckOutStaffText(selectedHistory)</strong>
                         </li>
                     </ul>
                 </div>
@@ -360,6 +364,20 @@
 </style>
 
 @code {
+    // Lượt đã ra mà không có dòng tiền: vé tháng che hết thời gian nên phí 0đ
+    private static string PaymentText(ParkingHistoryDto h) =>
+        h.PaymentMethod ?? (h.CheckOutTime != null && !h.IsEstimated && h.TotalAmount == 0
+            ? "Không phát sinh phí (vé tháng)"
+            : "Chưa thanh toán");
+
+    private static string CheckOutStaffText(ParkingHistoryDto h)
+    {
+        if (h.CheckOutTime == null) return "Chưa check-out";
+        if (!string.IsNullOrEmpty(h.CheckOutStaffName)) return h.CheckOutStaffName;
+        // Không có người thu: phí 0đ (không có dòng tiền), Admin check-out (không gắn ca) hoặc dữ liệu cũ
+        return h.TotalAmount == 0 ? "Không thu tiền" : "Không ghi nhận";
+    }
+
     private List<ParkingHistoryDto> histories = new();
     private List<ParkingHistoryDto> filteredHistories = new();
     private bool isLoading = true;

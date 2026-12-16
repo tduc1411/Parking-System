@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using ParkingSystem.Server.Models;
 using ParkingSystem.Shared.DTOs;
+using ParkingSystem.Shared.Validation;
 namespace ParkingSystem.Server.Hubs
 {
     public partial class ParkingHub 
@@ -444,6 +445,12 @@ namespace ParkingSystem.Server.Hubs
         {
             try
             {
+                // Kiểm biển số theo loại xe (ô tô và xe máy khác định dạng), rồi đưa về dạng chuẩn
+                var plateError = PlateNumberRules.Validate(plateNumber, vehicleType);
+                if (plateError != null)
+                    throw new HubException(plateError);
+                plateNumber = PlateNumberRules.Normalize(plateNumber, vehicleType);
+
                 // Kiểm tra biển số đã tồn tại chưa
                 var exists = await _context.Vehicles
                     .AnyAsync(v => v.PlateNumber == plateNumber);
@@ -471,6 +478,10 @@ namespace ParkingSystem.Server.Hubs
 
                 return vehicle;
             }
+            catch (HubException)
+            {
+                throw;   // thông báo lỗi nghiệp vụ (biển số sai, trùng) giữ nguyên cho client
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error adding vehicle");
@@ -489,6 +500,11 @@ namespace ParkingSystem.Server.Hubs
                 {
                     throw new HubException("Không tìm thấy xe");
                 }
+
+                var plateError = PlateNumberRules.Validate(plateNumber, vehicleType);
+                if (plateError != null)
+                    throw new HubException(plateError);
+                plateNumber = PlateNumberRules.Normalize(plateNumber, vehicleType);
 
                 // Kiểm tra biển số mới có trùng với xe khác không
                 var duplicate = await _context.Vehicles
@@ -510,6 +526,10 @@ namespace ParkingSystem.Server.Hubs
                 await Clients.User(vehicle.CustomerId.ToString()).SendAsync("VehicleUpdated", vehicle);
 
                 return vehicle;
+            }
+            catch (HubException)
+            {
+                throw;
             }
             catch (Exception ex)
             {
