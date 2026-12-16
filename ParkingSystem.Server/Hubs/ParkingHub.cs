@@ -14,17 +14,23 @@ namespace ParkingSystem.Server.Hubs
         private readonly ILogger<ParkingHub> _logger;
         private readonly JwtTokenService _tokens;
         private readonly IConfiguration _configuration;
+        private readonly SubscriptionPaymentService _subscriptionPayments;   // Subscription & Payment
+        private readonly VnPayService _vnPay;                                // Subscription & Payment
 
         public ParkingHub(
             ParkingManagementContext context,
             ILogger<ParkingHub> logger,
             JwtTokenService tokens,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            SubscriptionPaymentService subscriptionPayments,
+            VnPayService vnPay)
         {
             _context = context;
             _logger = logger;
             _tokens = tokens;
             _configuration = configuration;
+            _subscriptionPayments = subscriptionPayments;
+            _vnPay = vnPay;
         }
 
         // Đưa kết nối của Admin/Staff vào group tương ứng (dùng cho Clients.Group("Staff"/"Admin"))
@@ -115,7 +121,12 @@ namespace ParkingSystem.Server.Hubs
                 .FirstOrDefaultAsync(p => p.VehicleType == vehicleType && p.IsActive);
             var pricePerHour = price?.PricePerHour ?? 10000m; // giá mặc định nếu chưa cấu hình
             var hours = Math.Max((checkOutTime - registration.CheckInTime).TotalHours, 0);
-            return (pricePerHour, Math.Round((decimal)hours * pricePerHour, 0));
+
+            // Subscription: chỉ tính tiền phần thời gian không được vé tháng che (BR-SUB-08)
+            var coverage = await GetSubscriptionCoverageAsync(
+                registration.VehicleId, registration.CheckInTime, checkOutTime);
+            var billableHours = Math.Max(hours - coverage.Covered.TotalHours, 0);
+            return (pricePerHour, Math.Round((decimal)billableHours * pricePerHour, 0));
         }
 
         private async Task<Dictionary<string, decimal>> GetActivePriceMapAsync()
