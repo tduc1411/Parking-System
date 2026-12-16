@@ -12,6 +12,11 @@ public class SimpleAuthStateProvider : AuthenticationStateProvider
     private readonly AuthTokenStore _tokenStore;
     private const string USER_KEY = "currentUser";
 
+    // Người dùng của RIÊNG tab này. localStorage dùng chung giữa các tab, còn JWT gửi lên hub
+    // (AuthTokenStore) chỉ đọc một lần lúc mở tab. Nếu mỗi lần đều đọc lại localStorage thì
+    // đăng nhập tài khoản khác ở tab bên cạnh sẽ làm tab này lệch vai trò so với token của nó.
+    private ClaimsPrincipal? _cachedUser;
+
     public SimpleAuthStateProvider(ILocalStorageService localStorage, AuthTokenStore tokenStore)
     {
         _localStorage = localStorage;
@@ -20,11 +25,15 @@ public class SimpleAuthStateProvider : AuthenticationStateProvider
 
     public override async Task<AuthenticationState> GetAuthenticationStateAsync()
     {
+        if (_cachedUser != null)
+            return new AuthenticationState(_cachedUser);
+
         try
         {
             var userJson = await _localStorage.GetItemAsStringAsync(USER_KEY);
             
-            if (string.IsNullOrEmpty(userJson))
+            // Có thông tin người dùng nhưng tab này không có token thì coi như chưa đăng nhập
+            if (string.IsNullOrEmpty(userJson) || string.IsNullOrEmpty(_tokenStore.Token))
             {
                 return new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity()));
             }
@@ -48,6 +57,7 @@ public class SimpleAuthStateProvider : AuthenticationStateProvider
             var identity = new ClaimsIdentity(claims, "LocalStorage");
             var claimsPrincipal = new ClaimsPrincipal(identity);
 
+            _cachedUser = claimsPrincipal;
             return new AuthenticationState(claimsPrincipal);
         }
         catch
@@ -79,6 +89,7 @@ public class SimpleAuthStateProvider : AuthenticationStateProvider
         var identity = new ClaimsIdentity(claims, "LocalStorage");
         var claimsPrincipal = new ClaimsPrincipal(identity);
 
+        _cachedUser = claimsPrincipal;
         NotifyAuthenticationStateChanged(Task.FromResult(new AuthenticationState(claimsPrincipal)));
     }
 
@@ -87,6 +98,7 @@ public class SimpleAuthStateProvider : AuthenticationStateProvider
         await _localStorage.RemoveItemAsync(USER_KEY);
         await _localStorage.RemoveItemAsync(AuthTokenStore.StorageKey);
         _tokenStore.Token = null;
+        _cachedUser = null;
 
         var identity = new ClaimsIdentity();
         var claimsPrincipal = new ClaimsPrincipal(identity);
